@@ -51,6 +51,8 @@ export type RoomData = {
   seats: SeatData[];
   banned: string[];
   penalty: string;
+  /** the same in both languages (RoomView.penaltyBoth) */
+  penaltyBoth?: T;
   front: number;
   /** who the host has put where they really sit (RoomView.placed) */
   placed?: string[];
@@ -857,6 +859,8 @@ export class RoomEngine {
       case "penalty": {
         if (!host) return;
         d.penalty = clean(a.text, 24);
+        const both = { zh: clean(a.both?.zh, 48), en: clean(a.both?.en, 48) };
+        d.penaltyBoth = both.zh && both.en && (both.zh === d.penalty || both.en === d.penalty) ? both : undefined;
         this.out.changed = true;
         return;
       }
@@ -1253,6 +1257,7 @@ export class RoomEngine {
         ...(s.feel && s.feel.until > this.h.now() ? { feel: s.feel } : {}),
       })),
       penalty: d.penalty,
+      ...(d.penaltyBoth ? { penaltyBoth: d.penaltyBoth } : {}),
       front: d.front,
       ...(d.placed && this.players().every((s) => d.placed!.includes(s.id)) ? { placed: true } : {}),
       playing: d.game?.id ?? null,

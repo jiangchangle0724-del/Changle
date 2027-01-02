@@ -1,6 +1,7 @@
 import { cardAt, freshest, placeOf, placesOf, type CardKind } from "../data/truthFestive";
 import type { T } from "../i18n";
 import { shuffle } from "../lib/random";
+import { tongueOf, type Tongue } from "../shared/tongue";
 import { packMet, unpackMet, type Met } from "../shared/truthMet";
 
 /* ---------- where a card's words may break ---------- */
@@ -203,11 +204,19 @@ export function breakLines(marks: string, room: number, measure: (s: string) => 
   return out;
 }
 
+/**
+ * What says which card is up, at a table: its words in the language it was written in. One the table wrote can get its
+ * other half a moment later, and is still the same card.
+ */
+export const cardSays = (v: { prompt: T | null; wrote?: "zh" | "en" }): string | undefined => v.prompt?.[v.wrote ?? "zh"];
+
 /* ---------- what one phone keeps between games ---------- */
 
-export type OwnCard = { id: string; k: "truth" | "dare"; text: string };
+/** `lang`: what it was written in; `too`: the same in the other language ("": there is none), once it has been asked for (lib/tongues.ts) */
+export type OwnCard = { id: string; k: "truth" | "dare"; text: string; lang?: Tongue | null; too?: string };
+/** What one was written in (`names`: everybody here; one kept from before 2027-01-02 never said). */
+export const ownLang = (c: OwnCard, names: readonly string[]): Tongue | null => (c.lang === undefined ? tongueOf(c.text, names) : c.lang);
 export const OWN_MAX = 40;
-export const OWN_TEXT = 60;
 const OWN_KEY = "changle.truth.own.v1";
 const SEEN_KEY = "changle.truth.seen.v1";
 const MET_KEY = "changle.truth.met.v2";
@@ -220,6 +229,7 @@ export function readOwn(): OwnCard[] {
     if (!Array.isArray(list)) return [];
     return list
       .filter((c): c is OwnCard => !!c && typeof c === "object" && typeof c.id === "string" && typeof c.text === "string" && (c.k === "truth" || c.k === "dare"))
+      .map(({ id, k, text, lang, too }) => ({ id, k, text, ...(lang === "zh" || lang === "en" || lang === null ? { lang } : {}), ...(typeof too === "string" ? { too } : {}) }))
       .slice(0, OWN_MAX);
   } catch {
     return [];

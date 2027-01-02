@@ -1103,6 +1103,17 @@
   margin-left: auto;
   padding-bottom: var(--space-1);
 }
+.td-own-near {
+  display: none;
+}
+@media (max-width: 359px) {
+  .td-own-far {
+    display: none;
+  }
+  .td-own-near {
+    display: inline;
+  }
+}
 .td-picks {
   grid-row: 2;
   container-type: size;
@@ -1607,6 +1618,10 @@
   .td-face .kind-tag > svg {
     display: none;
   }
+  /* (and closer buttons: “Truth” is wider than 真心话) */
+  .td-swap {
+    padding-inline: var(--space-2);
+  }
   /* (with flames after it, the two buttons beside it are words too) */
   .td-face-top:has(.td-flames) .td-swap svg {
     display: none;
@@ -2000,11 +2015,20 @@
   color: var(--gel-amber);
 }
 .own-lead,
+.own-also,
 .own-count {
   margin: 0;
   color: var(--color-text-2);
   font-size: var(--text-sm);
   line-height: var(--leading);
+}
+/* (how the card somebody just wrote reads in the other language) */
+.own-also {
+  overflow-wrap: anywhere;
+}
+.own-also b {
+  color: var(--color-text);
+  font-weight: 600;
 }
 .own-list {
   display: grid;
@@ -2030,6 +2054,13 @@
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
+  line-height: var(--leading);
+}
+.own-text small {
+  display: block;
+  padding-bottom: var(--space-1);
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
   line-height: var(--leading);
 }
 .own-empty {

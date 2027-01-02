@@ -1,7 +1,7 @@
 """真心话大冒险 (truth or dare), one phone and online, against the local dev servers.
 
 Run with the site and the rooms server running (README: wrangler dev on 8787, Vite on 5173):
-    python3 scripts/truth_check.py [http://127.0.0.1:5173] [single] [seats] [online] [ending] [stuck] [chairs] [toys] [screens] [small] [cards] [world] [guests] [follow] [songs] [feasts] [pictures]
+    python3 scripts/truth_check.py [http://127.0.0.1:5173] [single] [seats] [online] [ending] [stuck] [chairs] [toys] [screens] [small] [cards] [world] [guests] [follow] [songs] [feasts] [pictures] [tongues]
 Checks: the bottle turns with the finger; a nudge is not a spin, a tap is; it stays where it pointed,
 never picks the same person twice running and evens out who it picks; the cards thrown right (done) and
 left (the penalty) or pressed; 听天由命; one swap a game; the table's own cards (one phone: kept on the
@@ -14,7 +14,8 @@ their phone goes through, or the host for them; the card on the big screen; how 
 finale the host ends it with (结算), on every screen at once, then on with the game or from nought; cards from around the world with
 their flag, country and custom, on phones, the big screen and the scoreboard; 串场, a dare that brings a piece of another game: on the big
 screen for everybody, on the phone of whoever was picked, or for the whole table between two spins; a drawing and a scene, which
-every other screen follows as they go; three songs of 猜歌名 on every screen at once, and who lost them on the card; picking up after a reload; every moment on one screen, nothing cut off or over anything else, on small phones and
+every other screen follows as they go; three songs of 猜歌名 on every screen at once, and who lost them on the card; what the table writes
+itself, its cards and its penalty, in each phone's own language (with a stand-in for the AI), and nothing in Chinese left on a phone in English; picking up after a reload; every moment on one screen, nothing cut off or over anything else, on small phones and
 on their side.
 Screenshots go to $SHOTS (default /tmp/truth-shots). Exits 1 on any failed check or page error.
 """
@@ -27,7 +28,7 @@ import truth_play as TD  # noqa: E402
 from truth_play import angle as bottle_angle, dock, landed, pick, points_at as seat_at, ready, words as card_text  # noqa: E402
 
 BASE = next((a for a in sys.argv[1:] if a.startswith("http")), "http://127.0.0.1:5173").rstrip("/")
-ONLY = [a for a in sys.argv[1:] if not a.startswith("http")] or ["single", "seats", "online", "ending", "stuck", "chairs", "toys", "screens", "small", "cards", "world", "guests", "follow", "songs", "feasts", "pictures"]
+ONLY = [a for a in sys.argv[1:] if not a.startswith("http")] or ["single", "seats", "online", "ending", "stuck", "chairs", "toys", "screens", "small", "cards", "world", "guests", "follow", "songs", "feasts", "pictures", "tongues"]
 OUT = os.environ.get("SHOTS", "/tmp/truth-shots")
 os.makedirs(OUT, exist_ok=True)
 T.BASE = BASE + "/"
@@ -2383,6 +2384,221 @@ def english(browser):
     ctx.close()
 
 
+# what the AI would say (worker/aiGloss.ts)
+OTHER_HALF = {
+    "你最近一次哭是因为什么": "What made you cry last?", "学P1走路": "Walk like P1.", "给左边的人唱一句生日歌": "Sing a line of the birthday song to the person on your left.",
+    "Who here would you never lend money to?": "在座你绝对不会借钱给谁？", "Sing “Jingle Bells” to P1": "对着 P1 唱一句《铃儿响叮当》。", "去阳台喊三声": "Go outside and shout three times.", "洗碗": "Do the dishes",
+}
+
+
+def interpreted(pg, asked, answers=True):
+    """A stand-in for the site's AI on this phone. `asked`: what it was sent; `answers`: False while it is out of order."""
+    def go(route):
+        if route.request.method == "OPTIONS":
+            return route.continue_()
+        cards = route.request.post_data_json["cards"]
+        asked.extend(c["text"] for c in cards)
+        body = {"lines": [OTHER_HALF.get(c["text"]) for c in cards]} if (answers() if callable(answers) else answers) else {"off": "error"}
+        route.fulfill(status=200, headers={"content-type": "application/json", "access-control-allow-origin": "*"}, body=json.dumps(body))
+    pg.route(re.compile(r"/api/ai/gloss"), go)
+
+
+# every piece of Chinese that is ever on this page: its words, its labels, what it draws
+CHINESE = """(() => {
+  const HAN = /[\\u3400-\\u9fff]/, seen = (window.__chinese = {}), LABELS = ['aria-label', 'placeholder', 'alt', 'aria-valuetext'];
+  const note = (text, e) => { if (HAN.test(text)) seen[text.trim().slice(0, 80)] ??= [e?.className, e?.parentElement?.className, e?.parentElement?.parentElement?.className].join(' < '); };
+  const look = (n) => {
+    if (n.nodeType === 3 && n.parentElement && !/^(SCRIPT|STYLE|TITLE)$/.test(n.parentElement.tagName)) note(n.data, n.parentElement);
+    if (n.nodeType !== 1) return;
+    for (const a of LABELS) note(n.getAttribute(a) ?? '', n);
+    n.childNodes.forEach(look);
+  };
+  new MutationObserver((l) => l.forEach((m) => (m.type === 'childList' ? m.addedNodes.forEach(look) : look(m.target)))).observe(document, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: LABELS });
+  for (const f of ['fillText', 'strokeText']) { const real = CanvasRenderingContext2D.prototype[f]; CanvasRenderingContext2D.prototype[f] = function (t, ...r) { note(String(t), this.canvas); return real.call(this, t, ...r); }; }
+})()"""
+
+
+def tongues(browser):
+    """大家出的题 and the table's own penalty, each phone in its own language."""
+    # one phone in English, with a card in Chinese from another night, and somebody whose name is
+    asked = []
+    people = [{"id": "p0", "name": "Steve"}, {"id": "p1", "name": "小雨"}, {"id": "p2", "name": "Mia"}]
+    ctx, pg = phone(browser, "en", players=people, storage={"changle.truth.own.v1": json.dumps([{"id": "k", "k": "truth", "text": "你最近一次哭是因为什么"}])})
+    interpreted(pg, asked)
+    open_single(pg)
+    ok(T.until(lambda: "What made you cry last?" in pg.evaluate("() => localStorage.getItem('changle.truth.own.v1')"), 6000), "one phone in English: a card from another night is put into English, and kept with it")
+    TD.more(pg, "Add cards")
+    pg.wait_for_selector(".own-form")
+    for kind, text in ((1, "学小雨走路"), (0, "Who here would you never lend money to?")):
+        pg.locator(".own-form").get_by_role("radio").nth(kind).click()
+        pg.locator(".own-form input").fill(text)
+        pg.locator(".own-form button[type=submit]").click()
+        pg.wait_for_timeout(250)
+    ok(T.until(lambda: "Walk like 小雨." in pg.locator(".own-list").inner_text(), 6000), f"the list says how it reads in English ({pg.locator('.own-row').nth(1).inner_text()!r})")
+    ok(asked == ["你最近一次哭是因为什么", "学P1走路"], f"each asked for once, without the name in it, and the one in English not at all ({asked})")
+    shot(pg, "tongues-own-list")
+    TD.back(pg)
+    said = {}
+    for kind in ("truth", "dare", "truth"):
+        spin(pg)
+        pick(pg, kind)
+        said[card_text(pg)] = None
+        if card_text(pg).startswith("Who here"):
+            pg.locator(".ui-lang:visible").first.click()
+            ok(T.until(lambda: card_text(pg) == OTHER_HALF["Who here would you never lend money to?"], 6000), f"turned to Chinese, a card in English is in Chinese ({card_text(pg)})")
+            shot(pg, "tongues-one-zh")
+            pg.locator(".ui-lang:visible").first.click()
+            pg.wait_for_timeout(300)
+        TD.done(pg)
+        pg.wait_for_timeout(600)
+    ok(set(said) == {"What made you cry last?", "Walk like 小雨.", "Who here would you never lend money to?"}, f"every card of theirs in English ({list(said)})")
+    ok(not pg._errs, f"tongues: no page errors {pg._errs[:3]}")
+    ctx.close()
+
+    # a table: its host in Chinese, one phone in English, and the big screen, which says everything twice
+    host, guests, code = T.seat_table(browser, ["Steve", "Mia", "小雨"])
+    mia, yu = guests
+    everyone = [host, mia, yu]
+    heard = {g._name: [] for g in everyone}
+    well = {"on": True}
+    for g in everyone:
+        interpreted(g, heard[g._name], lambda: well["on"])
+    tv = browser.new_context(viewport={"width": 1366, "height": 768}, locale="en-US").new_page()
+    tv._errs = []
+    tv._name = "tv"
+    tv.on("pageerror", lambda e: tv._errs.append(str(e)))
+    tv.goto(BASE + f"/tv/{code}", wait_until="networkidle")
+    # the penalty first: one of the ready ones, then the host's own words
+    penalty = lambda g: (g.evaluate("() => document.querySelector('.ts-penalty-is b')?.textContent ?? ''") or "").strip()
+    host.locator(".table-btn").first.click()
+    host.get_by_role("radio", name="十个深蹲").click()
+    mia.locator(".table-btn").first.click()
+    mia.wait_for_timeout(500)
+    mia.locator(".ts .ui-lang:visible, .ts [class*=lang]:visible").first.click()
+    ok(T.until(lambda: penalty(mia) == "10 squats", 6000), f"a ready penalty is in English on a phone in English ({penalty(mia)!r})")
+    host.get_by_role("radio", name="自己写").click()
+    host.locator(".ts-penalty input").fill("洗碗")
+    host.locator(".ts-penalty button[type=submit]").click()
+    ok(T.until(lambda: penalty(mia) == "Do the dishes", 6000), f"and so is one the host wrote ({penalty(mia)!r})")
+    ok((T.room(host) or {}).get("penalty") == "洗碗", "which is still what the host wrote")
+    for g in (host, mia):
+        g.keyboard.press("Escape")
+        g.wait_for_timeout(450)
+    T.start_game(host, everyone, "truth")
+    for g in everyone + [tv]:
+        ready(g)
+    by = {T.me(g): g for g in everyone}
+
+    def write(g, kind, text, label):
+        TD.more(g, label)
+        g.wait_for_selector(".own-form")
+        g.locator(".own-form").get_by_role("radio").nth(kind).click()
+        g.locator(".own-form input").fill(text)
+        g.locator(".own-form button[type=submit]").click()
+
+    def dealt(kind, writer):
+        """Turns until somebody who didn't write it gets a card of that kind."""
+        while True:
+            spinner = by[T.view(host)["spinner"]]
+            T.until(lambda: dock(spinner).last.is_enabled(), 9000)
+            TD.spin(spinner)
+            T.until(lambda: T.view(host)["phase"] == "choose", 20000)
+            up = by[T.view(host)["chosen"]]
+            T.until(lambda: TD.may_pick(up), 20000)
+            mine = up is not writer
+            pick(up, kind if mine else ("truth" if kind == "dare" else "dare"))
+            T.until(lambda: all((T.view(x) or {}).get("phase") == "card" for x in everyone), 6000)
+            if mine:
+                return up
+            TD.done(up)
+            T.until(lambda: T.view(host)["phase"] == "spin", 6000)
+            host.wait_for_timeout(600)
+
+    zh, en = "给左边的人唱一句生日歌", OTHER_HALF["给左边的人唱一句生日歌"]
+    write(host, 1, zh, "加题")
+    ok(T.until(lambda: en in host.locator(".own-also").inner_text(), 6000), f"whoever wrote it sees how it reads in English ({host.locator('.own-also').inner_text()!r})")
+    T.shot(host, "tongues-wrote")
+    TD.back(host)
+    up = dealt("dare", host)
+    ok(T.view(up).get("own") and not T.view(up).get("bare") and T.view(mia)["prompt"] == {"zh": zh, "en": en}, f"their card, in both ({T.view(mia).get('prompt')})")
+    ok(T.until(lambda: card_text(mia) == en and card_text(yu) == zh and card_text(host) == zh, 6000), f"each phone has it in its own ({card_text(mia)} / {card_text(yu)})")
+    ok(T.until(lambda: {card_text(tv), tv.locator(".tvtd-also").inner_text().strip()} == {zh, en}, 6000), "and the big screen in both, one under the other")
+    ok(all(not heard[g._name] for g in (mia, yu)) and heard["Steve"] == ["洗碗", zh], f"only the phone it was written on has asked ({heard})")
+    T.shot(mia, "tongues-mia")
+    tv.screenshot(path=os.path.join(OUT, "tongues-tv.png"))
+    # (and losing costs what the host said it does)
+    up.wait_for_timeout(400)
+    throw(up, -170)
+    ok(T.until(lambda: mia.locator(".stamp-layer").count() == 1 and "Do the dishes" in mia.locator(".stamp-layer").inner_text() and "洗碗" in yu.locator(".stamp-layer").inner_text(), 6000), f"the stamp says the penalty in each phone's language ({mia.locator('.stamp-layer').inner_text()!r})")
+    T.shot(mia, "tongues-stamp")
+    T.clear_stamps(everyone)
+    T.until(lambda: T.view(host)["phase"] == "spin", 6000)
+    host.wait_for_timeout(700)
+
+    # the AI is out of order where a card is written: it is dealt as it was typed, and whoever was picked has it put into the other language, on the card that lies there
+    well["on"] = False
+    text = "Sing “Jingle Bells” to 小雨"
+    write(mia, 1, text, "Add cards")
+    # (the stand-in only answers while Playwright is listening)
+    ok(T.until(lambda: mia.wait_for_timeout(60) or len(heard["Mia"]) == 2, 9000), f"asked for twice, in vain ({heard['Mia']})")
+    TD.back(mia)
+    up = dealt("dare", mia)
+    ok(T.view(up).get("bare") and card_text(yu) == text, f"it comes up as it was typed ({card_text(yu)})")
+    yu.evaluate("() => { document.querySelector('.td-cardbox').dataset.first = '1'; }")
+    well["on"] = True
+    want = "对着小雨唱一句《铃儿响叮当》。"
+    ok(T.until(lambda: card_text(yu) == want and card_text(host) == want and card_text(mia) == text, 9000), f"and then in Chinese, on the phones that read it ({card_text(yu)})")
+    ok(yu.locator(".td-cardbox[data-first]").count() == 1 and yu.locator(".td-cardbox").count() == 1, "the same card, not another one")
+    ok(heard[up._name][-1] == "Sing “Jingle Bells” to P1", f"the phone of whoever was picked asked, and named nobody ({heard[up._name][-1]})")
+    TD.done(up)
+    ok(T.until(lambda: T.view(host)["phase"] == "spin", 6000), "and on with the bottle")
+    for g in everyone + [tv]:
+        ok(not g._errs, f"tongues, a table: no page errors {g._errs[:2]}")
+        g.context.close()
+
+    # and nothing else in Chinese is ever on a phone in English: every sheet, every kind of card, at every heat
+    ctx, pg = phone(browser, "en", players=[{"id": f"p{i}", "name": n} for i, n in enumerate(["Steve", "Mia", "Ann", "Ben"])], storage={"changle.truth.grown": "1"})
+    ctx.add_init_script(CHINESE)
+    # (一起跳's pictures are its own server's)
+    ctx.route(re.compile(r"/party/covers/"), lambda r: r.fulfill(content_type="image/svg+xml", body="<svg xmlns='http://www.w3.org/2000/svg'/>"))
+    open_single(pg)
+    TD.setup(pg)
+    more = [x.inner_text().split("\n")[0] for x in pg.locator(".set-more").all()]
+    TD.close(pg)
+    for name in more:
+        TD.more(pg, name)
+        for tab in pg.get_by_role("tab").all():
+            if tab.is_visible():
+                tab.click()
+        pg.wait_for_timeout(250)
+        TD.back(pg)
+    for h in (1, 2, 3):
+        TD.heat(pg, h)
+        for kind in ("truth", "dare", "secret"):
+            spin(pg)
+            if kind == "secret":
+                dock(pg).first.click()
+                landed(pg)
+                hold_to_read(pg)
+                dock(pg).last.click()
+                pg.wait_for_timeout(600)
+                pg.locator(".whisper-chip").first.click()
+                pg.wait_for_timeout(2600)
+                dock(pg).last.click()
+            else:
+                pick(pg, kind)
+                TD.done(pg) if h < 3 else throw(pg, -170)
+                pg.wait_for_timeout(500)
+                T.clear_stamps([pg])
+            pg.wait_for_timeout(700)
+    left = pg.evaluate("() => window.__chinese")
+    # (but the switch to it, and the names on the front page, where every game has both)
+    left = {k: v for k, v in left.items() if not re.search("lang|ui-tile|pick-meta", v) and k not in ("中", "中 EN：切换到中文")}
+    ok(not left, f"in English there is no Chinese on it ({list(left.items())[:6]})")
+    ok(not pg._errs, f"tongues, English: no page errors {pg._errs[:3]}")
+    ctx.close()
+
+
 if __name__ == "__main__":
     with sync_playwright() as p:
         browser = p.chromium.launch()
@@ -2414,6 +2630,8 @@ if __name__ == "__main__":
             feasts(browser)
         if "pictures" in ONLY:
             pictures(browser)
+        if "tongues" in ONLY:
+            tongues(browser)
         if "online" in ONLY:
             online(browser)
         if "ending" in ONLY:

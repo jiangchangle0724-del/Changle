@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode, type Ref, type RefObject, type SyntheticEvent } from "react";
+import type { Lang } from "../i18n";
 import { EASE, reduced } from "../lib/motion";
+import { Pill } from "../ui";
 import "./TruthDare.css";
 
 /* ---------- sparks, when something goes right ---------- */
@@ -105,6 +107,20 @@ export function WhoUp({ ref, place, face, name, children }: { ref: Ref<HTMLDivEl
     </div>
   );
 }
+
+/** Beside the name: somebody here wrote this card. `here`: on one phone it's 你们, at a table 大家. (The narrowest phone keeps that room for the name: fewer words in English.) */
+export const OwnPill = ({ lang, here = false }: { lang: Lang; here?: boolean }) => (
+  <Pill tone="warning">
+    {lang === "zh" ? (
+      here ? "你们出的" : "大家出的"
+    ) : (
+      <span>
+        Your <span className="td-own-far">group's card</span>
+        <span className="td-own-near">own</span>
+      </span>
+    )}
+  </Pill>
+);
 
 /* ---------- a keyboard ---------- */
 

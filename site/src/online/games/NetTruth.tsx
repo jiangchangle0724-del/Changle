@@ -8,6 +8,8 @@ import { durationOf } from "../../lib/duration";
 import { reduced } from "../../lib/motion";
 import { refreshAudio, unlockAudio } from "../../lib/audio/core";
 import { haptic } from "../../lib/sfx";
+import { otherHalves } from "../../lib/tongues";
+import { tongueOf, type Tongue } from "../../shared/tongue";
 import { UI } from "../../i18n";
 import { useWakeLock } from "../../party/sensors";
 import { useBackCloses } from "../../router";
@@ -29,7 +31,7 @@ import { TruthFinale } from "../../games/TruthFinale";
 import { TruthLimits, readLimits, writeLimits } from "../../games/TruthLimits";
 import { TruthOwn } from "../../games/TruthOwn";
 import { TruthRecap } from "../../games/TruthRecap";
-import { carryFrom, useCarry, useKeyFocus, useNoDoubleTap, WhoUp } from "../../games/TruthReveal";
+import { carryFrom, OwnPill, useCarry, useKeyFocus, useNoDoubleTap, WhoUp } from "../../games/TruthReveal";
 import { More } from "../../games/Setup";
 import { TruthRules } from "../../games/TruthRules";
 import { EndButton, EndChoice, HeatBar, heatNote, TruthSetup, useGrownUps, useTurned } from "../../games/TruthSetup";
@@ -38,7 +40,7 @@ import { hop, seatUnder, TruthTable, type SeatMoves } from "../../games/TruthTab
 import { WhisperCoin, WhisperNamed, WhisperNames, WhisperRead } from "../../games/TruthWhisper";
 import { fairSeats } from "../../shared/truthFair";
 import { TruthRoom, useSpinMood, type RoomMood } from "../../games/TruthRoom";
-import { asideOf, markMet, meant, meantSays, readMet } from "../../games/truthRules";
+import { asideOf, cardSays, markMet, meant, meantSays, readMet } from "../../games/truthRules";
 import { truthSfx } from "../../games/truthSound";
 import { NetFrame } from "../NetFrame";
 import { onTv } from "../onTv";
@@ -180,7 +182,7 @@ export function NetTruth({ v: view, onLeave }: { v: TruthView; onLeave: () => vo
   /** they've had a look, then covered it and said a name */
   const [seen, setSeen] = useState(false);
   const [asked, setAsked] = useState(false);
-  const cardKey = `${v.chosen}-${v.kind}-${secret ? (chosenMe ? v.prompt?.zh : "") : v.prompt?.zh}`;
+  const cardKey = `${v.chosen}-${v.kind}-${secret && !chosenMe ? "" : cardSays(v)}`;
   useEffect(() => {
     setSeen(false);
     setAsked(false);
@@ -416,7 +418,7 @@ export function NetTruth({ v: view, onLeave }: { v: TruthView; onLeave: () => vo
      a whisper is nobody else's business */
   const shot = useShot();
   const picture: Kept | null =
-    open && !secret && v.prompt && chosenSeat ? { kind: kind as "truth" | "dare", heat: v.heat, words: v.own ? { zh: v.prompt.zh, en: v.prompt.zh } : v.prompt, color: hueOf(chosenSeat), wear: wearOf(chosenSeat, room?.host), toy: toyOf(chosenSeat), name: chosenSeat.name, dry: custom, feast: v.season, world: v.from } : null;
+    open && !secret && v.prompt && chosenSeat ? { kind: kind as "truth" | "dare", heat: v.heat, words: v.prompt, color: hueOf(chosenSeat), wear: wearOf(chosenSeat, room?.host), toy: toyOf(chosenSeat), name: chosenSeat.name, dry: custom, feast: v.season, world: v.from } : null;
   const lying = useRef<{ card: Kept | null; id: string; was: TruthTally | undefined } | null>(null);
   if (v.phase === "card" && v.chosen && (picture || secret)) lying.current = { card: picture, id: v.chosen, was: v.tally?.[v.chosen] };
   useEffect(() => {
@@ -465,6 +467,32 @@ export function NetTruth({ v: view, onLeave }: { v: TruthView; onLeave: () => vo
 
   /* ---------- the sheets ---------- */
   const [ownOpen, setOwnOpen] = useState(false);
+  /** how the last card this phone wrote reads in the other language, once that has come */
+  const [wrote, setWrote] = useState<{ too: string; lang: Tongue } | null>(null);
+  const latest = useRef("");
+  const everybody = useRef<string[]>([]);
+  everybody.current = (room?.seats ?? []).map((s) => s.name);
+  const addOwn = (k: "truth" | "dare", text: string) => {
+    g("add", { kind: k, text });
+    setWrote(null);
+    latest.current = text;
+    const names = everybody.current;
+    void otherHalves([{ kind: k, text }], names).then(([too]) => {
+      if (!too) return;
+      g("too", { kind: k, text, too });
+      if (latest.current === text) setWrote({ too, lang: tongueOf(text, names) === "zh" ? "en" : "zh" });
+    });
+  };
+  // (the phone that wrote it is still at it, or couldn't, or has gone: now that everybody can read the card, the one it is for asks)
+  const bare = v.bare && (chosenMe || (isHost && !chosenSeat?.on)) ? cardSays(v) : undefined;
+  useEffect(() => {
+    if (!bare) return;
+    const id = window.setTimeout(() => {
+      void otherHalves([{ kind: v.kind === "dare" ? "dare" : "truth", text: bare }], everybody.current).then(([too]) => too && g("too", { kind: v.kind, text: bare, too }));
+    }, 1500);
+    return () => window.clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bare]);
   const slips = v.slips ?? { truth: 0, dare: 0, mine: 0 };
   const waiting = slips.truth + slips.dare;
   // my limits: kept on this phone, sent to the table whenever a game starts without them
@@ -822,7 +850,7 @@ export function NetTruth({ v: view, onLeave }: { v: TruthView; onLeave: () => vo
                   {zh ? "听天由命" : "Random pick"}
                 </Pill>
               )}
-              {v.own && <Pill tone="warning">{zh ? "大家出的" : "Your group's card"}</Pill>}
+              {v.own && <OwnPill lang={lang} />}
               {v.season && open && <FeastPill season={v.season} lang={lang} />}
             </WhoUp>
           )}
@@ -838,7 +866,7 @@ export function NetTruth({ v: view, onLeave }: { v: TruthView; onLeave: () => vo
                 heat={v.heat}
                 lang={lang}
                 from={flown.current.from}
-                text={v.prompt ? (v.own ? v.prompt.zh : tr(v.prompt)) : ""}
+                text={v.prompt ? tr(v.prompt) : ""}
                 yes={doneWord}
                 no={zh ? "认罚" : "Penalty"}
                 onSwipe={secret || !chosenMe ? undefined : (dir) => (dir > 0 ? done() : pass())}
@@ -871,7 +899,7 @@ export function NetTruth({ v: view, onLeave }: { v: TruthView; onLeave: () => vo
                       onPhone={show?.on === "tv" && chosenMe ? () => lend(cardGuest, "phone") : undefined}
                     />
                   ) : seconds !== null && v.prompt ? (
-                    <TruthFuse key={v.prompt.zh} seconds={seconds} lang={lang} />
+                    <TruthFuse key={cardSays(v)} seconds={seconds} lang={lang} />
                   ) : undefined
                 }
               >
@@ -949,7 +977,8 @@ export function NetTruth({ v: view, onLeave }: { v: TruthView; onLeave: () => vo
         onClose={() => setOwnOpen(false)}
         lang={lang}
         counts={slips}
-        onAdd={(k, text) => g("add", { kind: k, text })}
+        last={wrote}
+        onAdd={addOwn}
         onClear={isHost ? () => g("clearOwn") : undefined}
       />
       <TruthLimits open={limitsOpen} onClose={() => setLimitsOpen(false)} lang={lang} limits={mine} onChange={setMyLimits} />

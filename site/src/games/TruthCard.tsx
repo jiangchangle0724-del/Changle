@@ -257,6 +257,8 @@ function useFit(text: string) {
         else hi = mid - 1;
       }
       set(lo);
+      // (longer than any card of ours: one the table wrote, in its other language, on the smallest phone on its side)
+      for (let s = lo; !fits() && s > rem * 0.75; s--) set(s - 1);
     };
     fit();
     const sizes = new ResizeObserver(fit);
