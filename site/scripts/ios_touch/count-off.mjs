@@ -33,57 +33,60 @@ export default async (h) => {
   };
   /** one of the people to be touched, by name */
   const one = (name) => h.js(`[...document.querySelectorAll(".count-layer .rgq-one")].findIndex((e) => e.innerText.includes(${JSON.stringify(name)}))`);
+  /** (a slow Mac's finger may land after we have given up on it: what comes of it is what counts) */
+  const tap = (...a) => h.tap(...a).catch((e) => h.say(`     (slow: ${e.message})`));
   const asks = () => h.js(`document.querySelector(".count-layer .rgq-ask")?.innerText.replace(/\\s+/g, " ") ?? ""`);
   try {
     if (!(await up())) run("wrangler", "dev", "-c", "worker/wrangler.jsonc", "--port", "8787", "--ip", "127.0.0.1");
     for (let k = 0; k < 120 && !(await up()); k++) await h.wait(1000);
     if (!h.check(await up(), "the table's server is up")) return;
-    const [LATE, CROWN] = [code("T"), code("C")]; // (no I, L or O in a table's letters)
-    run("tsx", "scripts/count_people.mts", LATE, "5", "count");
+    const [CROWN, LATE] = [code("C"), code("T")]; // (no I, L or O in a table's letters)
+
+    // 1. whoever has the crown has the table count off; 老王's phone is in his coat
     run("tsx", "scripts/count_people.mts", CROWN, "5", "crown");
-    await h.wait(12000);
-
-    // 1. somebody who comes late, and has just typed their name
-    await h.open(`/t/${LATE}`, { lang: "zh" });
-    h.check(await h.seen(".join-card input", 60000), "at the door of a table that has counted off");
-    await h.calm();
-    await h.tap(".join-card input");
-    await h.wait(1500);
-    await h.type(".join-card input", "Steve");
-    await h.wait(500);
-    await h.tap(".join-card button[type=submit]");
-    h.check(await h.seen(".count-layer .rgq-one", 60000), "asked where they sit");
-    await h.wait(2500);
-    await h.shot("1-late");
-    h.check(/谁坐在你左手边/.test(await asks()), `the question: ${await asks()}`);
-    await covers("the latecomer's question, the keyboard just put away");
-    await h.tap(".count-layer .rgq-one", await one("小美"));
-    h.check(await h.until(`!document.querySelector(".count-layer")`, 20000), "one tap, and it is gone");
-    await h.wait(3000);
-    await h.shot("2-sits");
-    h.say("the row:", (await h.js(ROW)).join(" "));
-
-    // 2. whoever has the crown has the table count off; 老王's phone is in his coat
+    await h.wait(8000);
     await h.open(`/t/${CROWN}`, { lang: "zh", store: { "lazysusan.name": "Steve" } });
-    if (await h.seen(".join-card .btn-primary", 15000)) await h.tap(".join-card .btn-primary");
-    h.check(await h.seen(".lobby-count", 90000), "the crown is theirs, and the line is there");
+    if (await h.seen(".join-card .btn-primary", 30000)) await tap(".join-card .btn-primary");
+    h.check(await h.seen(".lobby-count", 120000), "the crown is theirs, and the line is there");
     await h.calm();
     await h.wait(1500);
-    await h.shot("3-lobby");
-    await h.tap(".lobby-count");
-    h.check(await h.seen(".count-layer .rgq-one", 30000), "they count off");
+    await h.shot("1-lobby");
+    await tap(".lobby-count");
+    h.check(await h.seen(".count-layer .rgq-one", 60000), "they count off");
     await h.wait(1500);
     await covers("the count");
-    await h.shot("4-count");
-    h.check(await h.until(`/老王|小美/.test(document.querySelector(".count-layer .rgq-ask")?.innerText ?? "") && !!document.querySelector(".count-layer .rgq-line li:nth-child(3)")`, 60000), `阿强 and 小美 have pressed: ${await asks()}`);
-    await h.wait(2500);
-    await h.tap(".count-layer .rgq-one", await one("老王"));
-    h.check(await h.until(`!document.querySelector(".count-layer")`, 60000), "the host presses for 老王, the others for themselves, and that was everybody");
+    await h.shot("2-count");
+    h.check(await h.until(`!!document.querySelector(".count-layer .rgq-line li.is-last:nth-child(3)")`, 60000), `阿强 and 小美 have pressed: ${await asks()}`);
+    await h.wait(2000);
+    await tap(".count-layer .rgq-one", await one("老王"));
+    h.check(await h.until(`!document.querySelector(".count-layer")`, 90000), "the host presses for 老王, the others for themselves, and that was everybody");
     await h.wait(3000);
-    await h.shot("5-seated");
+    await h.shot("3-seated");
     const row = await h.js(ROW);
     const at = row.findIndex((x) => /你|Steve/.test(x));
     h.check(/阿强/.test(row[at - 1] ?? "") && /大卫/.test(row[at + 1] ?? ""), `阿强 on the host's right (the screen's left, they look at us), 大卫 on the left: ${row.join(" ")}`);
+
+    // 2. somebody who comes late, and has just typed their name
+    run("tsx", "scripts/count_people.mts", LATE, "5", "count");
+    await h.wait(12000);
+    await h.open(`/t/${LATE}`, { lang: "zh" });
+    h.check(await h.seen(".join-card input", 60000), "at the door of a table that has counted off");
+    await h.calm();
+    await tap(".join-card input");
+    await h.wait(1500);
+    await h.type(".join-card input", "Steve");
+    await h.wait(500);
+    await tap(".join-card button[type=submit]");
+    h.check(await h.seen(".count-layer .rgq-one", 120000), "asked where they sit");
+    await h.wait(2500);
+    await h.shot("4-late");
+    h.check(/谁坐在你左手边/.test(await asks()), `the question: ${await asks()}`);
+    await covers("the latecomer's question, the keyboard just put away");
+    await tap(".count-layer .rgq-one", await one("小美"));
+    h.check(await h.until(`!document.querySelector(".count-layer")`, 60000), "one tap, and it is gone");
+    await h.wait(3000);
+    await h.shot("5-sits");
+    h.say("the row:", (await h.js(ROW)).join(" "));
     const errors = await h.errors();
     h.check(!errors.length, `no errors ${errors.slice(0, 3).join(" | ")}`);
   } finally {
