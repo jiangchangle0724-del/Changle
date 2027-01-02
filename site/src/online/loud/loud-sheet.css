@@ -61,7 +61,7 @@
   font-size: var(--text-sm);
   font-weight: 700;
 }
-.ld[data-off] :is(.ld-own, .ld-styles, .ld-groups, .ld-lines, .ld-voices, .ld-cats, .ld-sounds) {
+.ld[data-off] :is(.ld-own, .ld-styles, .ld-groups, .ld-lines, .ld-voices, .ld-cats, .ld-sounds, .ld-feels) {
   opacity: 0.45;
 }
 
@@ -256,10 +256,6 @@
   padding-bottom: var(--space-2);
   color: var(--color-text-2);
   font: 600 var(--text-sm) / var(--leading) var(--font-text);
-}
-.ld-host {
-  margin-top: auto;
-  padding-top: var(--space-2);
 }
 /* a word that it went to the TV: nothing here shows it */
 .ld-sent {

@@ -105,6 +105,7 @@ Its own Cloudflare Worker (`tuan`) with its own D1 database (`changle-tuan`), li
 | `src/server/notify.ts`, `src/server/mail.ts` | Telling a merchant of new orders by mail, through the rooms server's mail door (below). What the mail says is `src/engine/notice.ts`; the mails about asking for a shop are in `src/engine/apply.ts`. |
 | `src/server/photos.ts` | Pictures of the goods: reading the two copies a phone sends, and handing them out (below). |
 | `src/server/gate.ts` | The daily allowances. |
+| `src/server/standing.ts` | What's the same for everybody (home, its goods, the sitemap), put together once and kept (below). |
 | `src/server/schema.ts` | Applies `migrations/` (numbered files, each once, in order) when the Worker starts. Nothing to run by hand. |
 | `src/client/` | The pages, in Preact: `main.tsx` (which page an address is; a buyer's pages), `my.tsx` (the merchant's pages, a script of their own), `ui/Offer.tsx` (a group buy and checkout), `ui/Order.tsx`, `ui/Home.tsx` (the goods), `ui/AllGoods.tsx` (全部商品), `ui/Quick.tsx` (a tile with its +), `ui/choose.tsx` and `ui/ChooseSheet.tsx` (在原地选: its option or how much, asked over the list), `ui/NextCart.tsx` (the next shop's order, after one), `ui/Shops.tsx` (商家), `ui/Cards.tsx` (what those two share: the search, the kinds, a shop's small card), `ui/Shop.tsx` (a shop's own page), `ui/My.tsx` (a merchant's home, and what a merchant's page says when it can't show its content), `ui/MyOffer.tsx` (a group buy's orders and sheets), `ui/sheets.ts` (the sheets as text to copy), `ui/Editor.tsx` (starting a group buy and changing one), `ui/photos.ts` (a picture made ready on the phone), `ui/ShopEdit.tsx` (what a shop says, for its merchant), `ui/Apply.tsx` (the way in, asking for a shop a step at a time, and where the asking stands), `ui/Review.tsx` (the owner answering), `ui/Owner.tsx` (the owner's panel), `ui/common.tsx` (the bar, sheets, the stepper, the copy button), `api.ts` (talking to the server, and what this phone remembers), `i18n.ts` and `i18n-my.ts` (every line, in Chinese and English), `styles.css`, and the site's `tokens.css` and fonts. |
 | `scripts/build.mjs` | Builds the pages into `dist/client/tuan` (esbuild). wrangler runs it before `wrangler dev` and `wrangler deploy`. On the way the colours that never change are mixed (`mix.mjs`) and the patterns an older iPhone can't read are made another way (`older.mjs`): 旧一点的手机, below. |
@@ -160,7 +161,8 @@ medium copy, or a page's the large one, a smaller copy this phone has just shown
 **A sheet comes up once** (T222). One that the page draws in the place of another, the answer in or its next step, stands
 where that one stood: what's behind stays dark, and it only grows by what it's taller (`lately` in `ui/common.tsx`; the same
 drawing of the page has to put the one away and draw the other). Shut by whoever it's for, a sheet sinks away, and the next
-comes up from the foot of the screen.
+comes up from the foot of the screen. One that's there before what's in it (a picture still being drawn, what was written down
+last time) has `<Grows />` inside (`ui/Grows.tsx`, T234): when its words come it rises to its new height, and doesn't jump there.
 
 **A search isn't emptied at each letter** (T223). Till the answer to what's typed is in, what was found a letter ago and what's
 on the phone already stays, as far as it's called so (`calledSo` in `src/client/alike.ts`): a shop's own search, home's, 商家's.
@@ -185,6 +187,19 @@ contacts has a mark on either side of it, a name out of a chat a space of no wid
 (`cleanLine`, `cleanLines`), what's compared (`asCompared`), phones, emails, codes, amounts and every reader of a pasted text
 take them out first; an emoji made of several stays one. What a Chinese keyboard types wide is read for what it stands for
 (`typedNumber`, `typedDigits`, `typedEmail`). A new reader goes through them too (`tests/unseen.test.ts`).
+
+**A phone number is whose country's it is** (T237, `src/engine/phone.ts`). Ten digits are from here, and eleven that begin with 13 to 19
+are a mobile number in China, however they're spaced: kept with its 86, shown as +86 138-0013-8000 and called there. It used to be
+taken for +1 380-013-8000. What comes after 转, 分机 or `ext` is an extension and no part of the number: it was, so the last four
+digits its buyer typed to open the order weren't the ones asked for. Whatever shows, calls or compares a number asks this file.
+
+**Read through a browser's translator, a page still changes** (T238, `src/client/translated.ts`). Somebody who reads neither Chinese
+nor English has Chrome, Edge or Safari turn a page into Korean or Persian. Chrome and Edge take every text of ours out and put a
+`<font>` with their own words there, Safari a text of its own (and another again for the page as it was); Preact goes on writing in
+the text it knows, which is nowhere any more. Three in the cart, and the page said 1 for ever; the language button did nothing. Now a
+text that was taken out and is written to comes back to where it stood, and is translated anew. Nothing is set up till the first text
+is taken, and the script is fetched once the page is there. People's names stay as they are (`translate={false}`).
+`tests/e2e/translated.spec.ts` buys something and confirms an order so, each way a translator may go about it.
 
 Then the pages. Checkout, an order, 我的 and the carts are grouped (`page-grouped`): white cards on a
 soft grey, as a phone's settings and payment sheets are, checkout's name in the middle of its bar.
@@ -282,10 +297,10 @@ sheet on top (`Sheet` in `ui/common.tsx`). `a11y.spec.ts` asks axe for these as 
 A group buy's page reads like a delivery app's menu (Steve, 2026-11-29: "高级版 Uber Eats"). The
 first picture of its goods runs across the top and drifts slower than the page as it scrolls
 (scroll-driven, where the browser has it); the page's card slides over it on round shoulders, and
-past the title a slim bar at the top says which group buy it is and how long is left. The sections
+past the title a slim bar at the top says which group buy it is and how long is left (`ui/Mini.tsx`). The sections
 are words in a row with a line under the one in view that slides along to the next. Each row is
 words on the left and the picture on the right, the way into the cart a paper circle on its corner
-that opens out into a pill of ink; an item without a picture has none, as on a menu. What's sold is in the first
+that opens out into less, how many and more (从 Uber Eats 学来的, below); an item without a picture has none, as on a menu. What's sold is in the first
 screen (T139): whose it is and how many are in share a line, and what only matters once somebody has ordered (邀请有礼)
 waits under the goods. The cart is a
 bar of ink floating above the foot of the page. Motion, all of it skipped with reduced motion:
@@ -335,9 +350,8 @@ its closing time is `STORE_CLOSES` (2100, a whole minute in Vancouver, so the ed
 gives it back exactly), kept with its list off whatever a change sends. It pauses rather than
 closes. Its goods are the first part of the shop's page (a look saved before goods were a part
 shows them first: looks carry a version), as a grid of tiles that each open the goods' page with
-that item's details (`?item=`) and go into the cart from their picture's corner, a paper + and then
-a pill of ink with − and + (goods sold by weight: the + opens their details, where the weight is
-chosen). It's the goods' page's own cart, kept on the phone, so the cart bar on the shop's page opens
+that item's details (`?item=`) and go into the cart from their picture's corner, a paper + that opens
+into − and + (goods sold by weight: the + opens their details, where the weight is chosen). It's the goods' page's own cart, kept on the phone, so the cart bar on the shop's page opens
 what's in it there (`ui/ShopCart.tsx`, below) or goes straight to its checkout (`?go=checkout`), and
 back from that finds the cart as it was. Home's finds are goods with pictures from the shops shown there, a few a shop: a grid, or past four a row that scrolls sideways so the shops and group buys stay near. The
 goods' page says 随时下单 where a group buy says when it closes. For the merchant, its orders open on
@@ -369,7 +383,8 @@ buy's page and its checkout do without it (T158).
 
 Checkout (`ui/Checkout.tsx`) is a script of its own too (T189): most of who opens a group buy's link in WeChat looks at
 the goods first, and what they wait for is 10 KB lighter without it. It's asked for as soon as the cart has something in
-it (and with the other usual pages, once the phone is idle), so it's there by the time 去结算 is tapped. An address that
+it (and with the other usual pages, once the phone is idle), so it's there by the time 去结算 is tapped. So are the cart's
+sheet, a good's details and the rules of a deal (`ui/CartSheet.tsx`, `ui/Look.tsx`, `ui/How.tsx`, T242). An address that
 opens at checkout (`?go=checkout`, `?go=again`, `?change=`: `buyerScript`) brings both. With no network for it, checkout says so and can be
 asked for again. That takes an address of its own (`src/client/again.ts`, which every page and every sheet fetched later goes
 through; a rule in `design.test.mjs` sees to it): most browsers remember a script that failed, and don't ask for it twice while the page is open (Chrome until late
@@ -731,6 +746,7 @@ carefully (`src/server/notify.ts`):
 | Goods in a group buy; pickup points; delivery areas | 200; 12; 12 |
 | Orders a table may have that nobody has brought yet; the most of one thing in one; what one network's tables may ask for in a day | 5; 20; 1,200 |
 | New pictures a day for one shop; for the whole tool (KV's free plan writes 1,000 a day, two a picture) | 150; 300 |
+| In a minute, from one network: pages and answers; changes; home narrowed, and searches | 1,200; 240; 120 |
 
 A network is told apart by its address, kept only as a fingerprint, in the `gates` table (one row
 a key a day, dropped two days later).
@@ -831,7 +847,7 @@ set in its editor:
   than the best one they reach ("再买 $16.50 就能用减 $5.00 的券"), whichever needs less. Under it, a
   row of goods not in the cart yet that can be had (`fillOrder`): the ones one tap of fills it
   first, the nearest above it first, then the biggest short of it, eight at most; each picture has
-  its + on it. Reached, the row goes.
+  its + on it. Reached, the row says what goes with the cart (再加点什么, T242).
 * **我的券** (Steve's "都要", 2026-12-03): 我的 lists the coupons kept on the phone, as they stand
   (`POST /tuan/api/coupons/look`, the last 40 group buys with any, ten codes each): each a ticket
   with what it takes off, from how much, whose it is (the shop, and a group buy's title and the time
@@ -1369,7 +1385,10 @@ Chrome 86 on. Three things stood in the way, and the build takes care of the fir
 - **Newer names**: a canvas's `roundRect` (iOS 16: every poster and picture, `rounded` in `ui/brush.ts` draws it by hand there), `AbortSignal.timeout`,
   `.at()` and `Object.hasOwn` (`src/client/since.ts`, first in both apps). The same test has a list of them, and finds one that's used without asking.
 
-What such a phone goes without: a page turning into the next, notifications, and reading an Excel, Word or PDF file (it says so, and to copy the
+Nor did anybody see what an Android phone does that has websites made dark for it: our buttons are dark on light, and it turned
+them into light on light. The pages say `color-scheme: only light` (T235), and are left as they are.
+
+What an older iPhone goes without: a page turning into the next, notifications, and reading an Excel, Word or PDF file (it says so, and to copy the
 rows instead). `tests/e2e/older.spec.ts` buys, pastes and draws as an iPhone 7 each time; `OLDER_PHONE=1 npm run dev` shows
 the pages that way, `OLDER_PHONE=1 npx playwright test` runs everything so (`scripts/older-phone.mjs`).
 
@@ -1628,6 +1647,24 @@ now and then (顾客, 销售报表, 收款对账, 发券, the owner's 增长) st
 
 Once 0077 is in, the code from before it can't come back: it tests `meta.changes` for exactly 1.
 
+## 一样的只算一次
+
+Home is the same for everybody who opens it, and was put together for each of them: about 1,400 rows with
+four shops, 41,000 with sixty shops and 1,800 goods. Since 2027-01-01 it's put together once and stands
+(`standing`, `migrations/0111_standing.sql`, `src/server/standing.ts`): whoever opens home or 商家 next is
+given that, by the clock of the moment, in one trip and a row for each shop. So are the pages of 全部商品
+(each from where the one before it ends) and the sitemap.
+
+* It's put together again the moment anything at any shop has changed (`shop_revs` counts that), and every
+  two minutes at the most for what goes by the clock alone: a sale that ends, a table that's free again.
+  What home shows that isn't a shop's own (推广商品's places, the best sellers) says so itself (`anew`).
+* However many ask at that moment, one of them puts it together and the others have the last one.
+* It belongs to its release (`env.VERSION`): the next one may put it together another way.
+
+Home by a day, an area or a way, its goods so narrowed, and the search are put together for whoever asks:
+120 a minute for one network (`SEEKS` in `wrangler.jsonc`). A picture has one address: what's written after
+it makes no other copy at the edge.
+
 ## 一趟问完
 
 The database is one place, a way off from wherever the Worker answers: some tens of milliseconds there
@@ -1882,6 +1919,9 @@ added up tomorrow's in its head.
   says 勾完又来了 2 袋. Ticks stay on the phone (`tuan.prep`, the last forty lists).
 - It's worked out from the list the page has already (`DESK_MAX` orders), which now carries each order's note and what's in its 套餐;
   the note stands on its card as well. A visitor to an example shop's back office sees only the samples' notes.
+- **打印** (T236, 2027-01-01; `ui/Paper.tsx`), here and on the 分拣单: the list on paper for the kitchen's wall or the pickup table, a box
+  to tick before each line, and nothing else of the page. Where the app on an iPhone's home screen can't print, it's a PDF
+  (`ui/paged.ts`; On the home screen, below).
 
 ## 订单批量操作
 
@@ -2037,13 +2077,43 @@ parts has no such row, so its days still are one. A part tapped is the lit one a
 ## 在店铺页就能看购物车，返回就是刚才那一页
 
 What's in the cart opens over the shop's own page (T141, `ui/ShopCart.tsx`, `tests/e2e/shop-cart.spec.ts`), as on a group
-buy's: more or less of each, what a little more would take off and the goods on the page that fill it, all of it out and back
-in, and checkout. Before, the bar went to another page of the same goods, whose own bar had to be tapped to see it.
+buy's (`ui/CartSheet.tsx`, one for both): more or less of each, what a little more would take off and the goods on the page
+that fill it, all of it out and back in, and checkout. Before, the bar went to another page of the same goods, whose own bar
+had to be tapped to see it.
 
 Back goes where a person came from. 去结算 tapped on another of this app's pages (a shop's, the carts', an order's) is that
 tap's own step (`tapped` in `ui/Offer.tsx`: the step says which page was before it), so back from checkout is that page; a link
 from outside still has the goods behind it. An order placed takes checkout's step: back from it is the shop or the group buy,
 not a checkout with nothing left in it.
+
+## 从 Uber Eats 学来的
+
+Steve recorded himself ordering on Uber Eats ("从全方位的角度去学习他们专业的软件", 2027-01-01). It was gone through a frame
+at a time beside our own pages. What was better there is here now, in our own look: its manners, never its pictures, words or
+marks. What was as good already stays (a page comes up from the foot and a step towards paying from the right; back is the
+same the other way, and the list is where it was left). What makes people wait wasn't taken (grey shapes for a second or two
+at every tap: ours opens with what's known), nor the page between the cart and checkout that asks for a second order.
+`tests/e2e/browse.spec.ts`, `tests/also.test.ts`, `tests/hints.test.ts`.
+
+- **How many, on the picture** (T240, `ui/PicStepper.tsx`; home, a shop's page, a group buy's). The + is small (36 px drawn,
+  44 to tap), so the food is what's seen. Tapped, it opens along the picture's foot into less, how many and more, the + still
+  under the finger; the last one's less is a bin. Once the page is scrolled on, that folds to the number in ink, and a tap on
+  the number opens it again. It doesn't fold while a keyboard is on it, nor in the moment after a tap, when the page may be
+  moving the tile clear of the cart's bar (`fly.ts`).
+- **The way back, at the top left** (T241, `WayBack` in `ui/common.tsx`, `ui/Mini.tsx`), for who came from a page of ours: over the
+  picture, and in the slim bar that says whose page it is, which a good's page has as well. An app on a phone's home screen has
+  no arrow of its own. Who came by a link has our name there, and a computer's browser has its own arrow.
+- **再加点什么** (T242, `goesWith` in `src/engine/also.ts`): where nothing's short of a deal, the cart says what goes with what's in
+  it. First goods of another part than the cart's, and no dearer than its dearest (a soup or a side, with the dumplings); then
+  what most people have had; then as the shop lists them. One of each name, and only what can be had on a day all of the cart can.
+- **The search says what there is** (T243, `ui/Hints.tsx`, `hintsOf` in `src/engine/hints.ts`): home's empty field says a word of its
+  own, then the names of goods that are really here, one a shop in turn, each for three seconds; the search key looks for the
+  one it says. It stays while the field is in use, and with reduced motion it says only its own.
+- **回到顶部** (T244, `ui/Up.tsx`; home, 商家): two screens down, and only on the way back up.
+- **Checkout** (T245, T246): each way says what it costs where it's chosen (免费, +$8, +$5 起, or 看地区 where some areas are free), and
+  all that came off stands in green beside the total. Nothing is said where nothing costs anything, or nothing came off.
+- **All of a menu's parts** (T247, `ui/Tabs.tsx`): from seven on, the row ends in a button for a list of them, with how many goods
+  each has. One chosen there comes up under the row, as from the row itself.
 
 ## 店铺封面
 
@@ -2141,6 +2211,12 @@ second thing an empty editor offers, after 加商品, a new group buy's and a sh
   the heading over them, `饺子40个/80个`. A name with 半只 and 整只 under it has those for its options, whatever good comes next
   (`sizesUnder`). `跨年菜单 12.31`, `Week 2` and `摊位12` have a day or a number in them, and no price; WeChat copies its pictures as
   words, `[礼物]`, which aren't in the name. All of it is tried on text made to be slow: a paste can't keep a phone busy.
+- **Nothing is dropped without a word** (T232, 2027-01-01). `奶茶 原味/芋泥`, a good with no price on it, used to become a heading, or a
+  word about the good over it: now it's shown as left out (`comesIn`). Of two prices on a line one went: `酱牛肉 $12/$15` has both, as 规格 1
+  and 规格 2, to be named in the sheet, and `$15 $12` is what it was and what it is (`unsaid`; `12/15` with no sign, where the list has
+  none, only if it can't be a day: `paired`). Of two goods with one name the earlier went: 粽子 $4（咸蛋黄） and 粽子 $3（红枣） are told apart
+  by what's said of each (`byWhatsSaid`). A line that forgot its money sign though it begins otherwise than the rest is a good too
+  (`SOLD_ONE`). And a number to call, whoever's, is in nobody's description (`REACH`).
 - **A menu that's a picture** (T160): the phone takes the words off it (WeChat's 提取文字 on any phone, the iPhone's own in its
   photos; the sheet says how, and so does 先试试), and they're pasted like any list. What comes off has its prices on lines of
   their own: under each name, over it, or a column of them after a column of names. `fromPicture` puts each back with its
@@ -2981,6 +3057,14 @@ told of things only by an app on its home screen, so there every bell opens this
   from a merchant's page, it opens on 今天. An iPhone shows what's outside an app's scope in a browser of
   its own, and signing in is at `/signin`: an iPhone's manifests (`-ios`, made by the build) hold all of
   changle.ca.
+- **The app on an iPhone isn't Safari** (T233, T236, T239, 2027-01-01). It has no downloads: a table, a poster or a label's PDF used to
+  turn the whole page into one with a file's name on it and no way back. It prints nothing but empty sheets. And it does nothing with
+  a link to a day for the calendar. So there (`downloads` in `src/client/i18n.ts`): what's kept goes by the phone's own sheet, into 照片,
+  文件 or a chat (`src/client/save.ts`, `ui/Keep.tsx`); a list for the wall is a PDF, which that sheet prints; and the calendar is given the day as a
+  file the page has made, which puts it over the page as Safari does (`ui/ToCalendar.tsx`). A code for signing in that's in the mail is
+  still asked for when they're back, though the phone may have opened the page afresh (`ui/SignIn.tsx`, ten minutes).
+  `tests/e2e/installed.spec.ts`; and on a simulated iPhone a finger tries each way there is (`scripts/ios/plays/ways.mjs`) and walks through the
+  app as it is (`plays/app.mjs`): `ios-plays: ways app` in a pull request's text, and the label `ios-tuan-hand`.
 
 The browser tests keep the service worker out (`serviceWorkers: "block"`) except in
 `tests/e2e/app.spec.ts`, which opens an order, turns the network off and opens it again (Chromium:

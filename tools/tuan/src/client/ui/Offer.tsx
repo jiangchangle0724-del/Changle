@@ -9,8 +9,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/ho
 import type { GoodTalk, OfferPage, OrderInput, OrderPage, PublicItem, ShopGood } from "../../api";
 import { BASE } from "../../base";
 import { useLookAgain } from "../back";
-import { fillGoal, fillOrder } from "../../engine/deals";
-import { lineAmount, MILLI } from "../../engine/money";
+import { MILLI } from "../../engine/money";
 import { caseFill } from "../../engine/cases";
 import { LINES_MAX, priceCart } from "../../engine/order";
 import { SOLD_SHOWN } from "../../engine/hot";
@@ -20,12 +19,12 @@ import { shutLast, signedIn, signInAt, signInFirst } from "../../../../../site/s
 import { address, flip, go, replaceAddress } from "../nav";
 import { placed, pushStep, stays } from "../step";
 import { turnOf } from "../turn";
-import { ApiFail, booted, type Cart, mergeCart, most, settle, takePreview, claimedCoupons, getGood, getOffer, getOrder, getOrderHere, handOver, keepFrom, linesHere, newKey, photoUrl, rememberOrder, removeOrdered, saveCart, savedCart, tailOf } from "../api";
+import { ApiFail, booted, type Cart, mergeCart, most, settle, takePreview, getGood, getOffer, getOrder, getOrderHere, handOver, keepFrom, linesHere, newKey, photoUrl, rememberOrder, removeOrdered, saveCart, savedCart, tailOf } from "../api";
 import { amountOf, leftText, said, soldWords, t, whenText } from "../i18n";
-import { flyToCart, growInto } from "./fly";
-import { CartLines, TogetherDoor } from "./CartLines";
+import { flyToCart } from "./fly";
+import { PicStepper } from "./PicStepper";
 import type { Typed } from "./Checkout";
-import { DockGoal, FillUp, multiText, Perks, SpendNudge } from "./Deals";
+import { DockGoal, multiText, Perks } from "./Deals";
 import { dayless, daysOf } from "./Days";
 import { ShareDoor } from "./ShareDoor";
 import { firstFree, Slip } from "./Slip";
@@ -33,15 +32,17 @@ import { DemoBanner, InviteFrom, useInvite } from "./ShopParts";
 import { NextOne, Opening } from "./Opens";
 import { Nowhere } from "./NotFound";
 import { Options } from "./Options";
-import { SaleBand, SaleTag } from "./Sale";
+import { SaleTag } from "./Sale";
 import { LastTime, useLastTime } from "./LastTime";
-import { reopened } from "../again";
+import { Mini } from "./Mini";
+import { fetched, reopened } from "../again";
 import { halfway, leave } from "../halfway";
 import { checkoutPages } from "./lazy";
+import { useSoon } from "./soon";
 import { SectionTabs } from "./Tabs";
-import { HowSheet } from "./Ways";
-import { WaitBell, WaitButton, type Waiting } from "./Wait";
-import { Allergens, Announce, ArrivedNote, awayWords, EmptyArt, Ghosts, IconBack, IconClock, IconNext, IconPlus, kindWord, LangSwitch, Lines, MealNote, money, Note, Nothing, PayHow, PermitsLine, Price, priceSuffix, priceText, qtyText, Reach, Rests, Roll, Sheet, SmallPicture, Stepper, Toast, TopBar, Translated, useDrawn, useLang, useTitle, Was } from "./common";
+import { HowSheet } from "./How";
+import { WaitBell, type Waiting } from "./Wait";
+import { Allergens, Announce, ArrivedNote, awayWords, EmptyArt, Ghosts, IconBack, IconClock, IconNext, IconPlus, kindWord, LangSwitch, Lines, MealNote, money, Note, Nothing, PayHow, PermitsLine, Price, priceSuffix, qtyText, Reach, Rests, Roll, Sheet, SmallPicture, Toast, TopBar, Translated, useDrawn, useLang, useTitle, Was } from "./common";
 
 /** Its checkout (Checkout.tsx), a script of its own (T189): asked for as soon as it's `likely`, so it's here by the time it opens. */
 function useCheckout(likely: boolean) {
@@ -76,8 +77,8 @@ function rowsOf(items: PublicItem[]): PublicItem[][] {
   }
   return rows;
 }
-/** 凑单: the most goods suggested under the cart. */
-const FILL_MAX = 8;
+const cartScript = (quietly: boolean) => fetched(() => import("./CartSheet"), quietly);
+const lookScript = (quietly: boolean) => fetched(() => import("./Look"), quietly);
 /** How long a good's page holds what's under its reviews for them, at most (ms). */
 const TALK_WAIT = 4_000;
 
@@ -145,10 +146,9 @@ export function OfferView({ offerId, changeCode, query, goodId = null, together 
   const [chosen, setChosen] = useState<Record<string, string>>({});
   // where an item's picture was tapped: it grows from there into its details
   const growFrom = useRef<DOMRect | null>(null);
-  // past the title, a slim bar at the top says which group buy this is
-  const [past, setPast] = useState(false);
   const titleRef = useRef<HTMLHeadingElement>(null);
-  const [cartOpen, setCartOpen] = useState(false);
+  // 购物车, open: a script of its own, here by the time there's something to look at in it
+  const [inCart, setInCart] = useState<Awaited<ReturnType<typeof cartScript>> | null>(null);
   const [howOpen, setHowOpen] = useState(false);
   // 下单先登录 (Steve, 2026-12-22): asked as the page opens, so it's known by the time checkout is (an order being changed never asks)
   const [signFirst, setSignFirst] = useState(() => !changeCode && !signedIn() && shutLast("order") === true);
@@ -171,6 +171,19 @@ export function OfferView({ offerId, changeCode, query, goodId = null, together 
   const alone = direct && (tapped || !!together);
   const checkout = screen !== "goods" && (!direct || !page ||
     (page.offer.state === "open" && page.now < page.offer.closesAt));
+  const cartPart = useSoon(cartScript, !checkout && Object.keys(cart).length > 0);
+  const openCart = () => cartPart.get(setInCart, () => setToast({ text: t("netDown") }));
+  // (a good's details, and how many pounds: the same)
+  const [looks, setLooks] = useState<Awaited<ReturnType<typeof lookScript>> | null>(null);
+  const lookPart = useSoon(lookScript, !checkout && page !== null);
+  useEffect(() => {
+    if (looks || (!looking && !picking)) return;
+    lookPart.get(setLooks, () => {
+      setLooking(null);
+      setPicking(null);
+      setToast({ text: t("netDown") });
+    });
+  }, [looking, picking]);
   /**
    * Checkout comes in from the right over the goods and goes back out to the right, as a phone's next
    * screen does (a view transition, where the browser has them; a fade with reduced motion, none when
@@ -367,14 +380,6 @@ export function OfferView({ offerId, changeCode, query, goodId = null, together 
     return names;
   }, [page]);
 
-  useEffect(() => {
-    const title = titleRef.current;
-    if (!title || checkout) return;
-    const seen = new IntersectionObserver(([entry]) => setPast(!entry.isIntersecting && entry.boundingClientRect.top < 0));
-    seen.observe(title);
-    return () => seen.disconnect();
-  }, [page !== null, checkout]);
-
   // 照上次的来一份 (T187): over its goods, for whoever ordered at this shop before (last week's group buy, by the goods' names)
   const listed = page && !changeCode && !together && !goodId && !sent && !query.has("item") && !query.has("go") && page.offer.state === "open" ? page : null;
   const last = useLastTime(listed && { slug: listed.shop.slug, offerId, store: listed.offer.kind === "store", now: listed.now }, listed?.items, (item) => most(item, 0), !Object.keys(cart).length);
@@ -442,18 +447,6 @@ export function OfferView({ offerId, changeCode, query, goodId = null, together 
   const less = (item: PublicItem) => setQty(item, (cart[item.id] ?? 0) - item.step);
   const more = (item: PublicItem) => setQty(item, Math.max(item.least, (cart[item.id] ?? 0) + item.step));
   const canMore = (item: PublicItem) => Math.max(item.least, (cart[item.id] ?? 0) + item.step) <= most(item, heldOf(item));
-  // 凑单: what the cart is a little short of (the next 满减, or a coupon claimed here), and the goods
-  // not in it yet that one tap of fills it, the nearest first; then the biggest short of it
-  const goal = open && lines.length ? fillGoal(page.deals, page.coupons, claimedCoupons(page.offer.id), left) : null;
-  const fills = goal
-    ? fillOrder(
-        page.items
-          .filter((item) => !(cart[item.id] > 0) && item.price > 0 && canMore(item))
-          .map((item) => ({ item, adds: lineAmount(item.price, Math.max(item.least, item.step)) })),
-        goal.need,
-        FILL_MAX,
-      )
-    : [];
   const pickingItem = page.items.find((item) => item.id === picking) ?? null;
   const lookingItem = page.items.find((item) => item.id === looking) ?? null;
   /** A good's options (an item with one: all of its good's), or null. */
@@ -669,8 +662,8 @@ export function OfferView({ offerId, changeCode, query, goodId = null, together 
   // the sheets and the toast: the list's, and a good's own page's
   const sheets = (
     <>
-    {lookingItem && (
-      <Look
+    {looks && lookingItem && (
+      <looks.Look
         from={growFrom.current}
         item={lookingItem}
         qty={cart[lookingItem.id] ?? 0}
@@ -694,57 +687,45 @@ export function OfferView({ offerId, changeCode, query, goodId = null, together 
         wait={wait}
       />
     )}
-    {pickingItem && <Picker item={pickingItem} qty={cart[pickingItem.id] ?? 0} max={most(pickingItem, heldOf(pickingItem))} onSet={(qty) => setQty(pickingItem, qty)} onClose={() => setPicking(null)} />}
+    {looks && pickingItem && <looks.Picker item={pickingItem} qty={cart[pickingItem.id] ?? 0} max={most(pickingItem, heldOf(pickingItem))} onSet={(qty) => setQty(pickingItem, qty)} onClose={() => setPicking(null)} />}
 
-    {cartOpen && (
-      <Sheet
-        title={t("cart")}
-        onClose={() => setCartOpen(false)}
+    {inCart && (
+      <inCart.CartSheet
+        offerId={offerId}
+        lines={lines}
+        left={left}
+        estimate={estimate}
+        deals={page.deals}
+        coupons={page.coupons}
+        shelf={page.items}
+        mostOf={(item) => most(item, heldOf(item))}
+        shut={!open}
+        alone={!!together || !!changing}
+        empty={<p class="hint">{t("cartEmpty")}</p>}
+        onQty={setQty}
+        onClear={() => {
+          setToast({ text: t("cleared"), undo: cart });
+          setCart({});
+          setInCart(null);
+        }}
+        onClose={() => setInCart(null)}
         footer={
-          lines.length > 0 && (
-            <button
-              type="button"
-              class="btn btn-primary btn-block btn-lg"
-              disabled={checking}
-              onClick={() => {
-                if (together) return void putIn();
-                // the cart's step in the history becomes checkout's: back from checkout shows the goods
-                history.replaceState({ ...history.state, sheet: false, checkout: true }, "");
-                setCartOpen(false);
-                setCheckout(true);
-              }}
-            >
-              {`${together?.put?.label ?? t("checkout")} · ${estimate ? `${t("estimate")} ` : ""}${money(pay)}`}
-            </button>
-          )
+          <button
+            type="button"
+            class="btn btn-primary btn-block btn-lg"
+            disabled={checking}
+            onClick={() => {
+              if (together) return void putIn();
+              // the cart's step in the history becomes checkout's: back from checkout shows the goods
+              history.replaceState({ ...history.state, sheet: false, checkout: true }, "");
+              setInCart(null);
+              setCheckout(true);
+            }}
+          >
+            {`${together?.put?.label ?? t("checkout")} · ${estimate ? `${t("estimate")} ` : ""}${money(pay)}`}
+          </button>
         }
-      >
-        {lines.length === 0 ? (
-          <p class="hint">{t("cartEmpty")}</p>
-        ) : (
-          <>
-            <CartLines lines={lines} mostOf={(item) => most(item, heldOf(item))} onQty={setQty} />
-            <SpendNudge deals={page.deals} goods={left} />
-            {goal && <FillUp goal={goal} goods={fills.map((item) => ({ id: item.id, name: fullName(item), price: priceText(item.price, item.unit), photo: item.photo }))} onAdd={(id) => {
-              const item = page.items.find((one) => one.id === id);
-              if (item) more(item);
-            }} />}
-            {estimate && <p class="hint">{t("weighNote")}</p>}
-            {!together && !changing && open && <TogetherDoor offerId={offerId} />}
-            <button
-              type="button"
-              class="link-btn danger"
-              onClick={() => {
-                setToast({ text: t("cleared"), undo: cart });
-                setCart({});
-                setCartOpen(false);
-              }}
-            >
-              {t("clear")}
-            </button>
-          </>
-        )}
-      </Sheet>
+      />
     )}
 
     {howOpen && <HowSheet points={page.points} rules={page.rules} onClose={() => setHowOpen(false)} />}
@@ -808,7 +789,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null, together 
         onAdd={() => more(item)}
         onLess={() => less(item)}
         onPick={() => setPicking(item.id)}
-        onCart={() => setCartOpen(true)}
+        onCart={openCart}
         onCheckout={() => {
           // Buy now calls onAdd and onCheckout in the same tap. Don't submit a different basket.
           if (!gone && atLimit(item)) return;
@@ -853,10 +834,13 @@ export function OfferView({ offerId, changeCode, query, goodId = null, together 
           <img class="cover-img" src={photoUrl(cover, "m")} alt="" decoding="async" fetchpriority="high" />
         </div>
       )}
-      <div class={past ? "mini mini-on" : "mini"} aria-hidden="true">
-        <span class="mini-title">{changing ? t("changeTitle", { code: changing.order.code }) : store ? page.shop.name : page.offer.title}</span>
-        {open && !store && <span class="mini-left">{t("closesIn", { left: leftText(page.offer.closesAt - now) })}</span>}
-      </div>
+      <Mini of={titleRef} title={changing ? t("changeTitle", { code: changing.order.code }) : store ? page.shop.name : page.offer.title}>
+        {open && !store && (
+          <span class="mini-left" aria-hidden="true">
+            {t("closesIn", { left: leftText(page.offer.closesAt - now) })}
+          </span>
+        )}
+      </Mini>
 
       <section class="hero hero-offer">
         {/* (whose it is and how many are in, on one line, T139: what's sold comes into the first screen) */}
@@ -918,7 +902,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null, together 
       {/* (on a computer beside what it is and how it's had, which stay in sight: T99) */}
       <div class="room-main">
       {last && open && <LastTime again={last} deals={page.deals} onPut={putLast} />}
-      {sections.length > 1 && <SectionTabs names={sections.map((name) => name || t("all"))} ids={sections.map((_, at) => `sec-${at}`)} label={t("goods")} />}
+      {sections.length > 1 && <SectionTabs names={sections.map((name) => name || t("all"))} ids={sections.map((_, at) => `sec-${at}`)} counts={sections.map((name) => rowsOf(page.items.filter((item) => item.section === name)).length)} label={t("goods")} />}
 
       {sections.map((name, at) => (
         <section key={name} id={`sec-${at}`} class="section">
@@ -972,7 +956,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null, together 
 
       {lines.length > 0 && open && (
         <div class="dock dock-ink">
-          <button type="button" class="dock-cart" aria-label={`${t("cartCount", { n: pieces })} ${estimate ? `${t("estimate")} ` : ""}${money(pay)}`} onClick={() => setCartOpen(true)}>
+          <button type="button" class="dock-cart" aria-label={`${t("cartCount", { n: pieces })} ${estimate ? `${t("estimate")} ` : ""}${money(pay)}`} aria-busy={cartPart.coming || undefined} onClick={openCart}>
             {/* (only the characters that changed roll in: the cart heard the tap) */}
             <span class="dock-count">
               <Roll text={t("cartCount", { n: pieces })} />
@@ -1007,7 +991,7 @@ function useComing() {
 }
 
 /** The small picture for the list (it says nothing a screen reader needs: the row says it) or the large one. */
-function Photo({ id, small, name, low = false, onError }: { id: string; small: boolean; name: string; low?: boolean; onError?: () => void }) {
+export function Photo({ id, small, name, low = false, onError }: { id: string; small: boolean; name: string; low?: boolean; onError?: () => void }) {
   const { img, waiting, came } = useComing();
   return <img ref={img} class={`${small ? "item-photo" : low ? "look-photo look-photo-low" : "look-photo"}${waiting ? " photo-waiting" : ""}`} src={photoUrl(id, small)} alt={small ? "" : name} width={small ? 72 : undefined} height={small ? 72 : undefined} loading={small ? "lazy" : undefined} decoding="async" onLoad={came} onError={onError} />;
 }
@@ -1035,7 +1019,7 @@ function Thumb({ item, onLook, onGone }: { item: PublicItem; onLook: (from: HTML
  * An item that comes only by the case (src/engine/cases.ts): how far everyone's orders fill it,
  * this cart counted (`qty`, in place of what the order being changed held, `before`).
  */
-function CaseBar({ item, qty, before }: { item: PublicItem; qty: number; before: number }) {
+export function CaseBar({ item, qty, before }: { item: PublicItem; qty: number; before: number }) {
   if (item.case === null || item.held === null) return null;
   const fill = caseFill(item.case, Math.max(0, item.held - before + qty));
   const text =
@@ -1060,7 +1044,7 @@ function CaseBar({ item, qty, before }: { item: PublicItem; qty: number; before:
 }
 
 /** Less of it left than an order takes. */
-const isGone = (item: PublicItem): boolean => item.left !== null && item.left < item.least;
+export const isGone = (item: PublicItem): boolean => item.left !== null && item.left < item.least;
 
 function ItemRow({ item, store, options, qtyOf, onChoose, qty, before, room, open, canMore, onLess, onMore, onPick, onLook, wait }: { item: PublicItem; store: boolean; options: PublicItem[] | null; qtyOf: (item: PublicItem) => number; onChoose: (item: PublicItem) => void; qty: number; before: number; room: number; open: boolean; canMore: boolean; onLess: () => void; onMore: () => boolean; onPick: () => void; onLook: (from: HTMLElement | null) => void; wait: Wait | null }) {
   const drawn = useDrawn();
@@ -1109,7 +1093,7 @@ function ItemRow({ item, store, options, qtyOf, onChoose, qty, before, room, ope
               {qty ? qtyText(item.unit, qty) : <IconPlus />}
             </button>
           ) : qty ? (
-            <Stepper text={qtyText(item.unit, qty)} lessLabel={t("less", { name: fullName(item) })} moreLabel={t("more", { name: fullName(item) })} onLess={onLess} onMore={onMore} canMore={canMore} arrives={drawn.current} />
+            <PicStepper text={qtyText(item.unit, qty)} name={fullName(item)} last={qty <= item.least} onLess={onLess} onMore={onMore} canMore={canMore} arrives={drawn.current} />
           ) : (
             <button type="button" class="add" aria-label={t("add", { name: fullName(item) })} onClick={add}>
               <IconPlus />
@@ -1121,150 +1105,7 @@ function ItemRow({ item, store, options, qtyOf, onChoose, qty, before, room, ope
 }
 
 /** What 到货告诉我 needs of the page, whichever good it's for (Wait.tsx). */
-type Wait = Omit<Waiting, "item">;
-
-/** An item's picture, large, with what it is and the same way into the cart as its row. */
-function Look({ from, item, options, qtyOf, onChoose, qty, before, open, gone, canMore, onLess, onMore, onPick, onClose, wait }: { from: DOMRect | null; item: PublicItem; options: PublicItem[] | null; qtyOf: (item: PublicItem) => number; onChoose: (item: PublicItem) => void; qty: number; before: number; open: boolean; gone: boolean; canMore: boolean; onLess: () => void; onMore: () => void; onPick: () => void; onClose: () => void; wait: Wait | null }) {
-  const drawn = useDrawn();
-  const byWeight = weighed(item.unit);
-  // (opened from its picture: the picture grows into its place, once the sheet is on the page)
-  const frame = useRef<HTMLDivElement>(null);
-  const grown = from !== null && Boolean(item.photo);
-  useLayoutEffect(() => {
-    if (grown && from && item.photo && frame.current) growInto(frame.current, from, photoUrl(item.photo, true));
-  }, []);
-  // its pictures, the first first: more than one, a row to swipe through, as a shop's goods open on
-  // Taobao, which one of how many on its corner
-  const pictures = item.photo ? [item.photo, ...item.photos] : [];
-  const [seen, setSeen] = useState(0);
-  return (
-    <Sheet
-      grown={grown}
-      title={item.name}
-      onClose={onClose}
-      footer={
-        open && !gone ? (
-          byWeight ? (
-            <button type="button" class="btn btn-primary btn-block" onClick={onPick}>
-              {qty ? t("changeWeight", { qty: qtyText(item.unit, qty) }) : t("pickWeight")}
-            </button>
-          ) : qty ? (
-            <div class="look-step">
-              <Stepper large text={qtyText(item.unit, qty)} lessLabel={t("less", { name: fullName(item) })} moreLabel={t("more", { name: fullName(item) })} onLess={onLess} onMore={onMore} canMore={canMore} arrives={drawn.current} />
-            </div>
-          ) : (
-            <button type="button" class="btn btn-primary btn-block" onClick={onMore}>
-              {t("addToCart", { m: money(lineAmount(item.price, item.least)) })}
-            </button>
-          )
-        ) : open && gone && !qty && wait ? (
-          <WaitButton key={item.id} item={item} {...wait} />
-        ) : undefined
-      }
-    >
-      {/* all of the picture, edge to edge, on a blur of itself */}
-      {pictures.length > 1 ? (
-        <div class="gallery">
-          <div class="gallery-track" role="group" aria-label={fullName(item)} tabIndex={0} onScroll={(event) => setSeen(Math.round(event.currentTarget.scrollLeft / Math.max(1, event.currentTarget.clientWidth)))}>
-            {pictures.map((id, at) => (
-              <div key={id} class="look-frame gallery-slide" ref={at === 0 ? frame : undefined} style={{ "--look-bg": `url("${photoUrl(id, true)}")` }}>
-                <SmallPicture id={id} />
-                <Photo id={id} small={false} name={t("pictureOf", { name: fullName(item), n: at + 1, of: pictures.length })} />
-              </div>
-            ))}
-          </div>
-          <span class="gallery-count" aria-hidden="true">
-            {Math.min(seen, pictures.length - 1) + 1}/{pictures.length}
-          </span>
-        </div>
-      ) : (
-        item.photo && (
-          <div class="look-frame" ref={frame} style={{ "--look-bg": `url("${photoUrl(item.photo, true)}")` }}>
-            <SmallPicture id={item.photo} />
-            <Photo id={item.photo} small={false} name={fullName(item)} />
-          </div>
-        )
-      )}
-      {item.detail && <Lines class="look-detail" text={item.detail} />}
-      {item.allergens && <Allergens text={item.allergens} />}
-      <SaleBand sale={item.sale} />
-      <p class="item-price">
-        <strong>
-            <Price cents={item.price} />
-          </strong>
-        <span>{priceSuffix(item.unit)}</span>
-        <Was price={item.price} compareAt={item.compareAt} tag={!gone} />
-        {item.days && <span class="item-tag">{daysOf(item)}</span>}
-        {gone && <span class="item-tag item-tag-warn">{t(item.daily ? "soldOutToday" : "soldOut")}</span>}
-        {!gone && item.daily && <span class="item-tag">{t("dailyEach", { n: amountOf(item.unit, item.daily) })}</span>}
-      </p>
-      {gone && open && item.daily && <p class="hint">{t("dailyAgain", { n: amountOf(item.unit, item.daily) })}</p>}
-      {options && <Options item={item} options={options} gone={isGone} qtyOf={qtyOf} onChoose={onChoose} />}
-      {item.case !== null && !gone && (
-        <>
-          <CaseBar item={item} qty={qty} before={before} />
-          <p class="hint">{t("caseAbout", { size: amountOf(item.unit, item.case) })}</p>
-        </>
-      )}
-    </Sheet>
-  );
-}
-
-/** How much of something sold by weight: half a pound at a time, a few amounts to tap, and what it comes to. */
-function Picker({ item, qty, max, onSet, onClose }: { item: PublicItem; qty: number; max: number; onSet: (qty: number) => void; onClose: () => void }) {
-  const [amount, setAmount] = useState(qty || item.least);
-  const fit = (value: number) => Math.max(item.least, Math.min(max, Math.round(value / item.step) * item.step));
-  const picks = [1000, 1500, 2000, 3000, 5000].filter((value) => value >= item.least && value <= max && value % item.step === 0);
-  return (
-    <Sheet
-      title={fullName(item)}
-      onClose={onClose}
-      footer={
-        <div class="row">
-          {qty > 0 && (
-            <button
-              type="button"
-              class="btn btn-quiet"
-              onClick={() => {
-                onSet(0);
-                onClose();
-              }}
-            >
-              {t("remove")}
-            </button>
-          )}
-          <button
-            type="button"
-            class="btn btn-primary grow"
-            onClick={() => {
-              onSet(amount);
-              onClose();
-            }}
-          >
-            {t(qty > 0 ? "update" : "addToCart", { m: `${t("estimate")} ${money(lineAmount(item.price, amount))}` })}
-          </button>
-        </div>
-      }
-    >
-      {item.photo && <Photo id={item.photo} small={false} name={fullName(item)} low />}
-      <p class="hint">
-        {priceText(item.price, item.unit)} · {t("byWeight")}
-      </p>
-      <div class="picker">
-        <Stepper large text={qtyText(item.unit, amount)} lessLabel={t("less", { name: fullName(item) })} moreLabel={t("more", { name: fullName(item) })} onLess={() => setAmount(fit(amount - item.step))} onMore={() => setAmount(fit(amount + item.step))} canMore={amount + item.step <= max} />
-      </div>
-      {picks.length > 1 && (
-        <div class="picks">
-          {picks.map((value) => (
-            <button type="button" key={value} class="btn btn-quiet btn-sm" aria-pressed={amount === value} onClick={() => setAmount(value)}>
-              {qtyText(item.unit, value)}
-            </button>
-          ))}
-        </div>
-      )}
-    </Sheet>
-  );
-}
+export type Wait = Omit<Waiting, "item">;
 
 const FACES = 3;
 const FACE_GELS = ["--gel-amber", "--gel-mint", "--gel-rose", "--gel-cyan"];

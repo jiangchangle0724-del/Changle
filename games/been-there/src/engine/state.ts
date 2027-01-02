@@ -120,8 +120,9 @@ export interface Offer {
 /** What happened, for the game log and the big screen. Never read by the rules. */
 export type GameEvent =
   | { t: "turn"; p: number }
-  /** `third`: the third doubles in a row, which goes to Immigration instead of moving. */
-  | { t: "roll"; p: number; dice: number[]; steps: number; jail?: boolean; doubles?: boolean; third?: boolean }
+  /** `third`: the third doubles in a row, which goes to Immigration instead of moving. `q`: a computer's
+   * throw, which every screen plays quicker than a person's (room/beats.ts Quick; the room says so). */
+  | { t: "roll"; p: number; dice: number[]; steps: number; jail?: boolean; doubles?: boolean; third?: boolean; q?: 1 | 2 }
   | { t: "move"; p: number; from: number; to: number; salary?: number }
   /** `from`: on a city, the last city this team landed on before (where the big screen's plane flies from). */
   | { t: "land"; p: number; at: number; from?: number }

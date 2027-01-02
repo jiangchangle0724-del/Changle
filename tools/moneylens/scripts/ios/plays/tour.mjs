@@ -1,52 +1,13 @@
 /**
- * The look round somebody gets the first time (web/app/ui/Tour.tsx), under a finger: every light is where its thing is on the
- * glass and the words are beside it, a press goes on, one beside the words too, and where it ends, at "press here", a press
- * there does what the button does. The demo, so everything is invented (SEC-12). Run as keys.mjs is, with `tour`.
+ * The look round somebody gets the first time (web/app/ui/Tour.tsx), under a finger, in the demo as it opens from the empty
+ * home: everything is invented (SEC-12). Run as keys.mjs is, with `tour`.
  */
-const LIT = `(() => {
-  const box = (r) => [r.left, r.top, r.right, r.bottom].map(Math.round), card = document.querySelector(".tour-card"), ring = document.querySelector(".tour-shade rect");
-  if (!card || !ring || !document.querySelector(".tour[data-here]")) return null;
-  return { said: card.querySelector("h2").textContent, words: box(card.getBoundingClientRect()), light: box(ring.getBoundingClientRect()), screen: [innerWidth, innerHeight], seen: [visualViewport.offsetTop, visualViewport.height].map(Math.round), down: Math.round(scrollY) };
-})()`;
-const THING = { 一个月花了多少: ".dashboard-month .wallet-amount", "花掉的钱，开成一朵花": ".dashboard-month .bloom", 钱去了哪: ".dashboard-spend", "说一句，问一句": ".home-ways", 每个月来一次: ".nav-import" };
+import { goRound, pressThere } from "../round.mjs";
 
 export default async (h) => {
-  /** What is lit, once it has come to rest: the same for a second and a half (a simulated phone on a busy Mac draws a few pictures a second). */
-  const rest = async () => {
-    let was = "", now = null, same = 0;
-    for (let tries = 0; same < 4 && tries < 60; tries++) {
-      await h.wait(400);
-      now = await h.js(LIT).catch(() => null);
-      same = now && JSON.stringify(now) === was ? same + 1 : 0;
-      was = JSON.stringify(now);
-    }
-    return now;
-  };
   await h.open("/demo#tour", { lang: "zh", store: { "moneylens.lang": "zh" } });
-  h.check(await h.seen(".tour[data-here]", 60000), "it comes by itself");
-  await h.calm(20000);
-  const gone = [];
-  for (let n = 1; n <= 6; n++) {
-    const at = await rest();
-    if (!at) break;
-    h.say(JSON.stringify(at));
-    gone.push(at.said);
-    const [l, t, r, b] = at.light, [cl, ct, cr, cb] = at.words, [w, high] = at.screen;
-    h.check(cl >= 0 && ct >= 0 && cr <= w && cb <= high && l >= 0 && t >= 0 && r <= w && b <= high && (ct >= b || cb <= t), `${at.said}: the light and the words are on the glass, clear of each other`);
-    const thing = THING[at.said] && await h.js(`(() => { const r = [...document.querySelectorAll(${JSON.stringify(THING[at.said])})].find((e) => e.getClientRects().length).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
-    if (thing) h.check(thing[0] > l && thing[0] < r && thing[1] > t && thing[1] < b, `${at.said}: what it is about is in the light`);
-    await h.shot(`tour-${n}`);
-    if (n === 6) break;
-    // (the third by a press beside the words)
-    await h.tap(n === 3 ? ".tour-card h2" : ".tour-card .btn-primary");
-    if (n === 3) { h.check((await rest())?.said === at.said, "a press on the words themselves leaves it where it is"); await h.tap(".tour-card .btn-primary"); }
-  }
-  h.check(gone.length === 6, `all six of them (${gone.join("、")})`);
-  // (it is under the shade: a press on the shade, at its place)
-  const over = await h.js(`(() => { const r = [...document.querySelectorAll(".nav-import")].find((e) => e.getClientRects().length).getBoundingClientRect(); return [(r.left + r.width / 2) / innerWidth - 0.5, (r.top + r.height / 2) / innerHeight - 0.5]; })()`);
-  await h.tap(".tour-shade", 0, over);
-  h.check(await h.seen("#statement-file, .import-door", 20000), "a press on what it points at opens it");
-  h.check(await h.until("!document.querySelector('.tour')", 4000), "and the look round is over");
+  h.check((await goRound(h, "tour")).length === 6, "all six of them");
+  await pressThere(h);
   await h.shot("tour-over");
   h.check(!(await h.errors()).length, `no errors (${JSON.stringify(await h.errors())})`);
 };

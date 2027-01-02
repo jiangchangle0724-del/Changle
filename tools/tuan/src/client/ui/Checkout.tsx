@@ -8,7 +8,7 @@ import { BASE } from "../../base";
 import { timesFor } from "../../engine/days";
 import { bestCoupon, type Applied, type Coupon } from "../../engine/deals";
 import { GIFT_CODE } from "../../engine/gifts";
-import { lineAmount } from "../../engine/money";
+import { lineAmount, plainDollars } from "../../engine/money";
 import { centsOf, multiKey } from "../../engine/multi";
 import { deliveryFee, ORDERS_PER_PHONE, POSTCODE_RE, priceCart, type Quote, quoteOf } from "../../engine/order";
 import { phoneDigits, phoneText, tailOf as lastFour } from "../../engine/phone";
@@ -29,7 +29,7 @@ import { CheckoutHeader, lineLimit, type Together } from "./Offer";
 import { SlotPicker, StepTitle, timeToPick } from "./SlotPicker";
 import { IconPresent } from "./Stamps";
 import { TicketHead } from "./Ticket";
-import { ruleText } from "./Ways";
+import { ruleText } from "./How";
 import { brandStyle, Ghosts, IconCheck, IconPlus, initial, MealNote, money, PayHow, priceText, qtyText, TaxLines, useUnsaid, useWide } from "./common";
 import { tick as felt } from "./haptic";
 import { paceText } from "./pace";
@@ -391,6 +391,15 @@ export function Checkout({
   );
   const short = rule && goods < rule.min ? rule.min - goods : 0;
   const fee = rule ? deliveryFee(rule, goods) : 0;
+  // (what each way costs at these goods, where it's chosen: nothing said where none costs anything)
+  const costsOf = (way: Way) => (way === "pickup" ? [0] : rulesOf(way).map((one) => deliveryFee(one, goods)));
+  const costs = ways.some((way) => costsOf(way).some(Boolean));
+  const costOf = (way: Way): string => {
+    const all = costsOf(way);
+    const least = Math.min(...all);
+    if (Math.max(...all) > least) return least ? t("wayFrom", { m: plainDollars(least) }) : t("wayArea");
+    return least ? `+${plainDollars(least)}` : t("free");
+  };
   const toFree = rule && fee > 0 && rule.freeFrom !== null ? rule.freeFrom - goods : 0;
   // what comes off, as the server will reckon it: each good's 多件优惠 (above), then on what's left the 满减 it reaches and the code (from its minimum)
   const discounts = basket.discounts(code ? { kind: "code", ...code, uses: null, once: false, shown: false } : null);
@@ -616,11 +625,12 @@ export function Checkout({
         {ways.length > 1 && (
           <div class="seg" role="group" aria-label={t(gifted ? "howTheirs" : "howLabel")}>
             {ways.map((way) => (
-              <button type="button" key={way} class="seg-btn" aria-pressed={how === way} onClick={() => {
+              <button type="button" key={way} class={costs ? "seg-btn tip-btn" : "seg-btn"} aria-pressed={how === way} onClick={() => {
                 setFolded(false);
                 set({ how: way, ...(rulesOf(way).some((r) => r.id === ruleId) ? {} : { ruleId: rulesOf(way).length === 1 ? rulesOf(way)[0].id : "" }) });
               }}>
                 {t(way)}
+                {costs && <small>{costOf(way)}</small>}
               </button>
             ))}
           </div>
@@ -704,7 +714,7 @@ export function Checkout({
         {/* 示例店 (T72): the order is only a demo, and nobody's real name or number belongs in it: made-up ones at a tap */}
         {page.shop.demo && (
           <p class="demo-note" role="note">
-            {t("demoCheckout")}
+            {t("demoCheckout")}{" "}
             {whoOpen && !was && (
               <button type="button" class="link-btn" onClick={() => set({ name: t("demoName"), phone: `604555${String(100 + Math.floor(Math.random() * 100)).padStart(4, "0")}` })}>
                 {t("demoFill")}
@@ -841,7 +851,11 @@ export function Checkout({
           )}
           <TaxLines gst={quote.gst} pst={quote.pst} tip={quote.tip} rates={ratesOf(shopTax)} />
           <div class="sums-total">
-            <dt>{t(estimate ? "totalEstimate" : "total")}</dt>
+            <dt>
+              {t(estimate ? "totalEstimate" : "total")}
+              {/* (all that came off, in a word: T245) */}
+              {saved + off > 0 && <span class="sums-off">{t("sumsOff", { m: money(saved + off) })}</span>}
+            </dt>
             <dd>{money(total)}</dd>
           </div>
         </dl>

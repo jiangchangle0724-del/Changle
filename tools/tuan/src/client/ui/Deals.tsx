@@ -1,7 +1,7 @@
 // 满减, codes and 多件优惠 as buyers and merchants read them (the rules: src/engine/deals.ts and
 // src/engine/multi.ts). What a shop gives stands in one strip of small tickets to swipe (Perks): its
 // coupons to claim, its 满减, its 集点卡 and its 邀请有礼; a good's 多件优惠 is a tag on it. The cart says
-// what they get now and what a little more would, with goods to fill it (凑单); checkout takes a code,
+// what they get now and what a little more would, with goods to fill it (凑单, CartSheet.tsx); checkout takes a code,
 // which the server checks there and again as the order goes in; an order lists what came off.
 import { STAMP_CODE } from "../../engine/stamps";
 import { GIFT_CODE } from "../../engine/gifts";
@@ -13,9 +13,9 @@ import type { InviteTerms } from "../../engine/invite";
 import { plainDollars } from "../../engine/money";
 import type { Multi } from "../../engine/multi";
 import type { StampTerms } from "../../engine/stamps";
-import { ApiFail, checkCode, claimCoupon, claimedCoupons, photoUrl } from "../api";
+import { ApiFail, checkCode, claimCoupon, claimedCoupons } from "../api";
 import { dayText, inviteRewardText, leftText, t } from "../i18n";
-import { IconPlus, initial, money, svg } from "./common";
+import { money, svg } from "./common";
 import { tick } from "./haptic";
 import { IconPresent, IconStamp, stampTermsText } from "./Stamps";
 
@@ -88,44 +88,6 @@ export function DockGoal({ deals, goods }: { deals: readonly SpendDeal[]; goods:
       {next ? t("dealMore", { m: plainDollars(next.need), off: plainDollars(next.off) }) : t("dealGot", { m: plainDollars(got!.off) })}
       {next && <span class="dock-goal-track" style={{ "--fill": goods / (goods + next.need) }} aria-hidden="true" />}
     </span>
-  );
-}
-
-/** A good the cart could take to reach what it's short of (凑单): its name, price as the page says it, picture, and what a tap adds. */
-export interface FillGood {
-  id: string;
-  name: string;
-  price: string;
-  photo: string | null;
-}
-
-/**
- * 凑单, under the cart: what it's a little short of (a claimed coupon's says so here; the 满减's is
- * the line above), and a row of goods that fill it, the ones that fill it first, each added in a tap.
- */
-export function FillUp({ goal, goods, onAdd }: { goal: { need: number; off: number; coupon: boolean }; goods: readonly FillGood[]; onAdd: (id: string) => void }) {
-  if (!goods.length) return null;
-  return (
-    <section class="fill" aria-labelledby="fill-title">
-      {goal.coupon && <p class="save-nudge">{t("couponMore", { m: money(goal.need), off: money(goal.off) })}</p>}
-      <h3 class="fill-title" id="fill-title">
-        {t("fillTitle")}
-      </h3>
-      <ul class="fill-row">
-        {goods.map((good) => (
-          <li key={good.id} class="fill-good">
-            <span class="fill-pic">
-              {good.photo ? <img src={photoUrl(good.photo, true)} alt="" decoding="async" loading="lazy" /> : <span class="good-initial">{initial(good.name)}</span>}
-              <button type="button" class="fill-add" aria-label={t("fillAdd", { name: good.name })} onClick={() => onAdd(good.id)}>
-                <IconPlus size={18} />
-              </button>
-            </span>
-            <span class="fill-name">{good.name}</span>
-            <span class="fill-price">{good.price}</span>
-          </li>
-        ))}
-      </ul>
-    </section>
   );
 }
 

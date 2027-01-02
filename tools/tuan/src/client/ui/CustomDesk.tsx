@@ -13,7 +13,7 @@ import { CUSTOM_AHEAD_MAX, CUSTOM_PRICE_MAX, customBack, customFrom, customGot, 
 import type { CustomerNote } from "../../engine/customers";
 import { can } from "../../engine/helpers";
 import { plainDollars } from "../../engine/money";
-import { phoneKey, phoneText } from "../../engine/phone";
+import { dialled, phoneKey, phoneText } from "../../engine/phone";
 import { dayWords } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
 import { LISTED } from "../../engine/words";
@@ -625,7 +625,7 @@ function One({ slug, page, sample, busy, asking, onAsk, onMove, onNote, onAbout,
             {one.phone && <span class="hint">{phone ? phoneText(phone) : one.phone}</span>}
           </p>
           {phone && !page.shop.demo && (
-            <a class="btn btn-quiet btn-sm" href={`tel:${phone}`}>
+            <a class="btn btn-quiet btn-sm" href={`tel:${dialled(phone)}`}>
               {t("csCall")}
             </a>
           )}

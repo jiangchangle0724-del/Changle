@@ -36,7 +36,7 @@ test("the bar at the foot of a shop's page opens what's in it there: more, less,
   // one more there is one more on the page under it
   await cart.locator(".cart-line", { hasText: "东北珍珠米" }).getByRole("button", { name: /^增加/ }).click();
   await expect(cart.getByRole("link", { name: /^去结算/ })).toHaveText("去结算 · $58.50");
-  await expect(tile("东北珍珠米").locator(".step-n")).toHaveText("2");
+  await expect(tile("东北珍珠米").locator(".pic-n")).toHaveText("2");
   await cart.locator(".cart-line", { hasText: "土鸡蛋" }).getByRole("button", { name: /^减少/ }).click();
   await expect(cart.locator(".cart-name")).toHaveText(["东北珍珠米 15lb"]);
   // back closes it, on the same page

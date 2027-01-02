@@ -1,0 +1,69 @@
+/** The cases for one, in English. A line each: headquarters' telegrams with the windows they mean (`telegram:window,window|…`), then after a `#` the blue team (the first of them leaves first), the neighbours, and the assassin. (solo.ts reads them; new ones go at the end: somebody's link says which one it was by its number.) */
+export const CASES = `
+Crack:Egg,Safe,Joke|Wings:Airplane,Chicken,Angel|Count:Sheep,Vampire,Money#Court,Gallop,Rose,Scissors,Velvet,Marsh,Pole,Nun#Water,Wig,Syringe,Soccer,Breeze,Speaker,Notebook#Faucet
+Jam:Toast,Traffic,Printer|Bow:Archer,Violin,Gift|Nose:Clown,Reindeer,Snowman#Whip,Hero,Eclipse,Order,Bay,Beam,Model,Cliff#Kennel,Bead,Football,Tool,Label,Comet,Janitor#Tricycle
+Fly:Zipper,Pilot,Soup|Shell:Turtle,Taco,Egg|Apple:Teacher,Pie,Gravity#Lobby,Soldier,Campus,Pedal,Spell,Labyrinth,Mayor,Hydrant#Bandit,Pump,Antenna,Midnight,Crater,Ledge,Tiara#Trumpet
+Throw:Party,Dart,Bouquet|Eye:Hurricane,Needle,Potato|Cinderella:Pumpkin,Slipper,Midnight#Comb,Basement,Reef,Pacifier,Oak,Chip,Cemetery,Puppet#Belt,Napkin,Mustache,Astronaut,Braid,Ceiling,Flute#Curve
+Catch:Cold,Bus,Fish|Spill:Milk,Beans,Oil|Web:Spider,Duck,Browser#Stool,Veil,Dwarf,Class,Curtain,Limousine,Dance,Calendar#Ship,Tire,Library,Priest,Scooter,Bulb,Chin#Tango
+Stripes:Zebra,Referee,Candy cane|Tears:Onion,Crocodile|Swiss:Watch,Bank|Stuck:Elevator,Zipper#Organ,Saddle,Wine,Potion,Office,Tune,Plate,Picnic#Mask,Glasses,Volume,Candle,Goal,Laundry,Seed#Motor
+Pop:Balloon,Quiz,Champagne|Holes:Golf,Donut,Flute|Pirate:Parrot,Hook,Rum#Fox,Shoe,Flame,Sunglasses,Ribbon,Itch,Hedgehog,Drawer#Kidney,Thunder,Farm,Blade,Flower,Prize,Umpire#Ink
+Blow:Candle,Kiss,Bubble|Neck:Giraffe,Bottle,Guitar|Monday:Coffee,Alarm,Traffic#Yarn,Lighthouse,Horizon,Wallet,Maze,Oyster,Coil,Gun#Playground,Halo,Agent,Lawn,Gear,Map,Forest#Tape
+Roll:Sushi,Dice,Drum|Horn:Rhino,Taxi|Vampire:Garlic,Cape|Tip:Waiter,Iceberg#Guest,Gate,Nest,Lens,Cannon,Vulture,Backpack,Skyline#Hair,Cabin,Poker,Deed,Bluff,Port,Chord#Boom
+Push:Button,Stroller,Luck|Court:Tennis,Judge,Jester|Ghost:Sheet,Attic,Text#Cinema,Restaurant,Skirt,Briefcase,Spring,Mast,Canoe,Guitar#Seal,Wasp,Leather,Wolf,Wind,Lobster,Coffee#Glacier
+Draw:Curtain,Bath,Artist|Sherlock:Pipe,Violin|Melt:Snowman,Witch|Australia:Kangaroo,Boomerang#Trap,Table,College,Crust,Harp,Bamboo,Wire,String#Cat,Lap,Cauldron,Violet,Globe,Cable,Bowl#Mechanic
+Charge:Phone,Bull,Lawyer|Empty:Nest,Wallet,Stomach|Magic:Carpet,Rabbit,Mushroom#Antique,Lottery,Scale,Heaven,Goldfish,Fabric,Hill,Fireman#Snow,Clay,Frame,Puma,Crayon,Sail,Dryer#Cruise
+Spin:Ballerina,Roulette,Dryer|Trunk:Elephant,Oak,Swimmer|Secret:Santa,Recipe,Diary#Path,Jaguar,Deer,Passport,Chapel,Drive,Timer,Plastic#Winter,Racket,Bomb,Fog,Dashboard,Cockpit,Book#Screen
+Bar:Soap,Lawyer,Chocolate|Tail:Comet,Kite,Mermaid|Quiet:Library,Mime,Mouse#Birthday,Tooth,Referee,Coat,Doll,Lift,Canvas,Tennis#Kettle,Warrior,Brick,Double,Lantern,Dam,Orchid#Cupboard
+Flip:Pancake,Coin,Gymnast|Bed:River,Flower,Breakfast|Superhero:Cape,Mask,Phone booth#Twin,Novel,Sand,Trophy,Bucket,Hurricane,Trench,Hawk#Shop,Anchor,Foil,Corridor,Sailor,Pupil,Pulley#Typewriter
+Press:Iron,Reporter,Panini|Frog:Prince,Throat,Pond|Spots:Leopard,Ladybug,Teenager#Needle,Rust,Mime,Uranium,Goggles,Carousel,Choir,Surgeon#Spark,Joint,Blizzard,Glass,Propeller,Wave,Tuba#Cobweb
+Swing:Golf,Jazz,Playground|Santa:Chimney,List|Cat:Yarn,Box|Paris:Croissant,Fashion#Strawberry,Sloth,Legend,Medal,Crash,Passenger,Orbit,Quicksand#Broom,Peacock,Bark,Sugar,Twig,Scarecrow,Almond#Dragonfly
+Hang:Picture,Laundry,Bat|Wolf:Pig,Grandma,Moon|Mint:Coin,Toothpaste,Tea#Sandal,Golf,Pyramid,Weed,Angel,Lawyer,Host,Bail#Patient,Brass,Casino,Fountain,Deck,Armor,Groom#Subway
+Jump:Rope,Battery,Kangaroo|Bill:Duck,Restaurant,Senator|Leak:Roof,Secret,Pen#Page,Dandelion,Scar,Drum,Cone,Thorn,Radio,Music#Eel,Bonfire,Crown,Sofa,Harbor,Jury,Desk#Violin
+Strike:Bowling,Lightning,Union|Egypt:Mummy,Camel|Slippery:Banana,Eel|Chicken:Road,Egg#Crop,Honeymoon,Brake,Chair,Mall,Signal,Float,Panel#Uniform,Weather,Hotel,Marathon,Emerald,Furnace,Juggler#Centaur
+Space:Keyboard,Astronaut,Parking|Tie:Shoelace,Tuxedo,Soccer|Chip:Casino,Guacamole,Tooth#Swing,Temple,Razor,Tea,Calf,Otter,Throne,Sculpture#Saw,Raft,Chest,Soap,Statue,Figure,Mark#Cuckoo
+Scale:Fish,Piano,Map|Lucky:Clover,Horseshoe,Penny|Fake:Mustache,News,Tan#Conductor,Neck,Stamp,Auction,Tulip,Hunter,Helicopter,Cooler#Concert,University,Pillar,Boxer,Horn,Album,Locomotive#Staff
+Run:Faucet,Marathon,Mayor|String:Puppet,Kite,Violin|Camping:Tent,Mosquito,Marshmallow#Plant,Gown,Vine,Lip,Nail,Earring,Amber,Freckle#Envelope,Storm,Hand,Clam,Tip,Loop,Trial#Jewel
+Star:Sheriff,Flag,Celebrity|Bolt:Lightning,Door,Fabric|Bear:Honey,Hug,Porridge#Plague,Bath,Domino,Chisel,Coral,Box,Flamingo,Train#Prison,Leg,Stable,Newspaper,Steam,Track,Genie#File
+Drop:Microphone,Cough,Rain|Black:Belt,Sheep,Friday|Bench:Judge,Park,Gym#Mosaic,Arrow,Band,Skeleton,Quilt,Octopus,Burglar,Moat#Mango,Story,Brush,Fish,Hatch,Family,Stove#Bun
+Pick:Lock,Nose,Apple|White:House,Lie,Flag|Wake:Rooster,Coffee,Boat#Cigar,Oven,Root,Headline,Factory,Glitter,Elevator,Mill#Bond,Portrait,Sock,Brain,Walrus,Plane,Camera#Oboe
+Key:Piano,Map,Hotel|Serve:Tennis,Waiter,Soldier|Sticky:Honey,Gum,Note#Tent,Dragon,Collar,Spear,Pigeon,Flea,School,Vase#Holiday,Cloak,Gem,Pond,Falcon,Cross,Memory#Dusk
+Break:Heart,Coffee,Leg|Flat:Tire,Pancake,Soda|Vegas:Dice,Neon,Wedding#Chimney,Python,Bug,Silver,Sheep,Sun,Column,Hurdle#Iris,Draft,Laser,Diary,Princess,Snowman,Satellite#Orchestra
+Pull:Tooth,Prank,Sled|Bank:River,Robber,Pig|Hot:Potato,Pepper,Dog#Silk,Ashtray,Cloud,Ball,Cell,Pillow,Sneeze,Moon#Scorpion,Singer,Bunker,Microscope,Pilot,Clock,Saxophone#Wedding
+Order:Pizza,Judge,Alphabet|Foot:Mountain,Ruler|Silver:Spoon,Werewolf|Skip:Stone,Class#Farmer,Mouse,Slide,Rug,Pool,Wrench,Tram,Tail#Wing,Riddle,Target,Clinic,Web,Banjo,Maid#Bow
+Light:Feather,Traffic,Moth|Cast:Wizard,Fisherman,Theater|Cold:Turkey,War,Penguin#Cork,Meadow,Teacher,Artist,Lock,Caramel,Printer,Mug#Circus,Carpet,Cave,Ring,Shampoo,Jam,Ninja#Owl
+Ring:Boxer,Saturn,Bride|Grill:Burger,Detective,Rapper|Blue:Whale,Jeans,Moon#Pound,Cage,Draw,Rail,Bouquet,Bench,Record,Launch#Remote,Kite,Wool,Flight,Well,Perfume,Password#Noise
+Pass:Exam,Football,Salt|Bug:Computer,Bed,Spy|London:Bridge,Fog,Bus#Fiddle,Comic,Case,Pawn,Hat,Swim,Vacuum,Cargo#Cheetah,Fairy,Windmill,Camel,Lake,Easel,Dune#Tuxedo
+Lock:Canal,Hair,Wrestler|Pink:Flamingo,Panther,Bubblegum|Stuffed:Turkey,Teddy bear,Olive#Toe,Foundation,Row,Doctor,Ticket,Waiter,Traffic,Heater#Monster,Money,Galaxy,Igloo,Season,Greenhouse,Exchange#Receipt
+Surf:Couch,Internet,Wave|Olympics:Torch,Medal|Double:Twin,Chin|Lead:Pencil,Singer#Hamster,Fossil,Bottle,Knight,Hut,Corn,Telescope,Plot#Log,Icing,Temper,Chalk,Sketch,Crumb,Widow#Code
+Deck:Card,Ship,Patio|Canada:Maple,Moose,Hockey|Roast:Comedian,Coffee,Turkey#Caravan,Harvest,Shovel,Note,Fly,Swallow,Dawn,Litter#Marble,Stick,Wizard,Current,Turtle,Lava,Sparrow#Magnet
+Bowl:Cereal,Goldfish,Football|Yellow:Taxi,Submarine,Banana|Burn:Toast,Calorie,Bridge#Tortoise,Sweater,Sentence,Wreath,Swan,Escalator,Elf,Alarm#Pearl,Party,Planet,Purse,Crutch,Butcher,Actor#Arch
+Pitch:Tent,Baseball,Choir|Teeth:Shark,Comb,Zipper|Zombie:Brain,Grave,Mall#Dove,Sandwich,Sauce,Park,Bar,Microwave,Rope,Pants#Land,Toast,Paper,Couch,Diamond,Cherry,Yacht#Mitten
+Current:River,Eel,Electricity|Italy:Boot,Gondola,Opera|Birthday:Candle,Clown,Balloon#Grass,Star,Television,Poet,Rabbit,Cottage,Snowball,Ivory#Cactus,Bicycle,Leash,Padlock,Mouth,Pelican,Mud#Cheek
+Cut:Director,Diamond,Lawn|Hawaii:Volcano,Pineapple,Ukulele|Green:Golf,Alien,Lettuce#Pen,Echo,Hinge,Garage,Bone,Heist,Spoke,Badge#Stock,Vault,Jockey,Cartoon,Runway,Lead,Bagpipe#Siren
+Mouse:Cheese,Clock,Computer|Tap:Beer,Dance,Shoulder|Japan:Sushi,Ninja,Origami#Hyena,Gym,Parrot,Fortune,Stone,Dog,Seat,Embassy#Blanket,Strike,Cough,Sponge,Parking,Ash,Canal#Stairs
+Cookie:Browser,Milk,Monster|Seal:Envelope,Navy|Ear:Corn,Rabbit|Pen:Pig,Ink#Kid,Sole,Gas,Lamp,Fuse,Press,Toaster,Piano#Basket,Mercury,Jigsaw,Chart,Compass,Captain,Suit#Locker
+Dip:Salsa,Pool,Tango|Airport:Belt,Suitcase,Runway|Sour:Lemon,Grape,Milk#Prompt,Skate,Gold,Insect,Tattoo,Smile,Toad,Catapult#Village,Robe,Treasure,Nurse,Villain,Earth,Tree#Switch
+Knot:Sailor,Shoelace,Pretzel|Dinosaur:Meteor,Museum,Nugget|Royal:Jelly,Palace,Baby#Miner,Hiccup,Mole,Pistol,Handbag,Joker,State,Chain#Tornado,Coffin,Rumor,Hostage,Diver,Vacation,Trick#Gift
+Shake:Earthquake,Salt,Hand|Invisible:Ink,Wind,Ghost|Wedding:Veil,Cake,Toast#Package,Fire,Beetle,Coin,Megaphone,Iron,Cast,Boot#Barrel,Badger,Eagle,Pirate,Sleeve,Plug,Bolt#Fort
+Bat:Cave,Baseball,Eyelash|Texas:Cowboy,Barbecue,Oil|Sharp:Cactus,Razor,Cheddar#Pocket,Parasol,Fireplace,Balcony,Carnival,Alley,Puzzle,Opera#Grape,Fare,Window,Clue,Ladder,Lung,Letter#Hour
+Bark:Maple,Puppy|Needle:Haystack,Vinyl,Cactus|Titanic:Iceberg,Door|Cry:Baby,Wolf#Taxi,Tribe,Pebble,Ballet,Unicorn,Lizard,Penguin,Stage#Coach,Ranger,Slip,Mailbox,Banner,Tunnel,Date#Bracelet
+Squeeze:Lemon,Accordion,Toothpaste|Hidden:Treasure,Camera,Talent|Rise:Bread,Sun,Zombie#Mule,Termite,Canary,War,Neighbor,Flash,Judge,Sleep#Machine,Swamp,Whisper,Crystal,Bride,Scarf,Ankle#Volcano
+Itchy:Sweater,Mosquito,Poison ivy|Long:Limousine,Weekend,Marathon|Sweet:Honey,Tooth,Dream#Outlaw,Jet,Check,Dart,Chariot,Sea,Apron,Jeans#Barber,Cradle,Porch,Grave,Robot,Wood,Archer#Waterfall
+Bubble:Bath,Gum,Champagne|Pocket:Kangaroo,Watch,Pool|Nap:Kindergarten,Cat,Hammock#Ground,Point,Shed,Roll,Spider,Heart,Post,Rainbow#Cobra,Pumpkin,Gravity,Acorn,Raven,Bishop,Bridge#Phantom
+Castle:Moat,Sand,Chess|Bite:Mosquito,Vampire,Nail|Diamond:Baseball,Ring,Poker#Orchard,Milk,Zero,Cream,Grandma,Dress,Button,Eyebrow#Noodle,Leaf,Bank,Meteor,Lever,Toy,Net#Yogurt
+Smell:Skunk,Perfume,Rat|Remote:Couch,Island,Drone|Milk:Cow,Coconut,Mustache#Helmet,Scout,Highway,Thief,Jacket,Rocket,Jail,Tide#Chess,Firefly,Pin,Fork,Bubble,Dentist,Jackpot#Match
+Root:Beer,Carrot,Tooth|Net:Butterfly,Tennis,Trapeze|Soft:Pillow,Pretzel,Kitten#Bumper,League,Mail,Rat,Whistle,Necklace,Patch,Trailer#Street,Canyon,Coyote,Alligator,Drone,Bait,Guard#Monk
+Paper:Airplane,Towel,Tiger|Jelly:Donut,Peanut,Bean|Square:Dance,Waffle,Chessboard#Castle,Truck,Battery,Tap,Hug,Spaceship,Oasis,Dock#Tractor,Shoulder,Dagger,Avalanche,Cushion,Sled,Doorbell#Champion
+Bell:School,Boxing,Bicycle|Thumb:Hitchhiker,Gardener,Baby|Oil:Olive,Massage,Tanker#Wax,Willow,Fair,Vampire,Detective,Crossbow,Mattress,Jungle#Lion,Crew,Alphabet,Zebra,Moth,Pass,Prayer#Suitcase
+Glass:Window,Wine,Ceiling|Hairy:Gorilla,Kiwi,Peach|Nuclear:Family,Submarine,Winter#Fridge,Sidewalk,Devil,Blood,Bill,Heel,Drill,Board#Pipe,Friday,Powder,Permit,Pinball,Feather,Card#Costume
+Hit:Nail,Song,Jackpot|Barefoot:Beach,Yoga,Karate|Fence:Painter,Neighbor,Sword#Nerve,Lace,Beard,Fang,Ambulance,Lettuce,Triangle,Jar#Gossip,Eye,Melon,Pineapple,Mirror,Kitchen,Chef#Autumn
+Boil:Egg,Kettle,Lobster|Thick:Milkshake,Fog,Dictionary|Hop:Rabbit,Beer,Frog#Mermaid,Creek,Army,Hammer,Virus,Ocean,Mosquito,Charge#Snail,House,Mansion,Paddle,Karate,Door,Poison#Flood
+Balance:Tightrope,Yoga,Bank|Shoot:Basketball,Photographer,Bamboo|Crown:Queen,Dentist,Pineapple#Crab,Pajamas,Fever,Spy,Cricket,Boulder,Handshake,Sunset#Cotton,Waist,Shore,Beak,Confetti,Mood,Manhole#Attic
+Train:Bride,Puppy,Station|Fortune:Cookie,Palm,Lottery|Plant:Factory,Tulip,Evidence#Valley,Ski,Locket,Keyboard,Squid,Film,Glue,Magic#Thumb,Torch,Sword,Glove,Nose,Headache,Punch#Vest
+Nut:Squirrel,Wrench,Allergy|Polish:Shoe,Nail,Trophy|Stage:Rocket,Actor,Coach#March,Shark,Hive,Pulse,Hook,Fan,Goblin,Museum#Worm,Fist,Ferry,Fool,Giant,Tower,Dice#Hairdryer
+Stall:Horse,Toilet,Engine|Racket:Tennis,Noise,Gangster|Duck:Pond,Goose,Bathtub#Kitten,Tailor,Field,Branch,Cement,Fur,Block,Copper#Charm,Gum,Petal,Dust,Pack,Palace,Parachute#Ruby
+Shoulder:Angel,Parrot,Road|Odd:Sock,Seven,Couple|Fuzzy:Peach,Slipper,Memory#Aquarium,Police,Summer,Phone,Present,Tank,Hospital,Jersey#Freezer,Paradise,Wheel,Dungeon,Paint,Market,Axe#Wall
+Rock:Guitar,Cradle,Scissors|Nine:Cat,Cloud,Baseball|Whisper:Library,Horse,Secret#Balloon,Craft,Photo,Fashion,Cape,Plaster,Trumpet,Lemon#Trunk,Carrot,Spoon,Plum,Eel,Peach,Quilt#Butterfly
+Crust:Pizza,Pie,Earth|Switch:Lamp,Twin,Railroad|Recycle:Bottle,Newspaper,Can#Camp,Shower,Boat,Booth,Clown,Night,Island,Zipper#Tie,Puppy,Gallery,Zombie,Throat,Shield,Kiss#Wrestler
+Dust:Fairy,Attic,Chalk|Sleeve:Tattoo,Magician,Heart|Liberty:Statue,Bell,Torch#Bee,Counter,Yard,Bull,Gap,Oil,Wake,Bus#Muscle,Tiger,Hide,Crush,Balance,Lollipop,Rock#Club
+`;

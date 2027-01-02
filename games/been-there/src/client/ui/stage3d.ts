@@ -39,6 +39,8 @@ export interface TossNow {
   /** What it makes: "7", or "7 → 0". */
   sum: string;
   doubles: boolean;
+  /** A computer's throw goes by quicker: how many times (1: as ever). */
+  rate?: number;
 }
 
 /** A card being drawn, for the 3D layer to draw off the real deck on its table (world3d/cards.ts):
@@ -148,6 +150,9 @@ export const stage: {
    * plays each on the board at the same moment, as coins from traveler to traveler (world3d/coins.ts).
    * Written by the page, read by the layer. */
   pays: PayNow[];
+  /** Where each city's landmark comes up on the islands in the middle, by city (board units, the table
+   * unturned). Written by the layer once they're there, read by the map (ui/Board.tsx boughtHere). */
+  plates?: Record<string, [number, number]>;
   /** The midnight on the screens, from its countdown on. Written by the page (ui/Midnight.tsx), read by the layer. */
   year?: YearNow | null;
 } = { cam: null, ride: null, stood: new Map(), walks: new Map(), room: null, dice: null, diceAt: null, orbit: 0, toss: null, hand: null, draw: null, stamp: null, pays: [] };

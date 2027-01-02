@@ -114,7 +114,7 @@ const TOSS_KNOCK = 980;
 function tossNow(): DiceIn | null {
   const s = stage.toss;
   if (!s) return null;
-  const t = serverNow() - s.at;
+  const t = (serverNow() - s.at) * (s.rate ?? 1);
   return { key: s.key, values: s.values, t, seat: s.seat, knock: s.doubles && t >= TOSS_KNOCK ? t - TOSS_KNOCK : null, sum: s.sum };
 }
 
@@ -632,7 +632,10 @@ export function World3D({
             teams: TEAM_COLORS,
             flyMs: FLY_MS,
             light: lightDevice(),
-            onUp: () => onMiddleRef.current(true),
+            onUp: (places) => {
+              stage.plates = places;
+              onMiddleRef.current(true);
+            },
           },
           // (the room: a wooden table under the board, its window's sun and its lamp; what a move's
           // camera sees far off, the wall and the window's glow on it, is the page's to paint: a ride

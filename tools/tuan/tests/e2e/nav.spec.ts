@@ -139,9 +139,10 @@ test("reduced motion fades without any sliding or scaling", async ({ browser, re
     if (document.documentElement.dataset.flip !== "fade") return;
     const all = document.getAnimations();
     // The outgoing snapshot must not eat taps on the incoming controls.
-    const brand = document.querySelector(".bar-brand")!;
-    const box = brand.getBoundingClientRect();
-    if (!brand.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2))) return;
+    const back = document.querySelector(".bar-way");
+    if (!back) return;
+    const box = back.getBoundingClientRect();
+    if (!back.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2))) return;
     // (a rise of no height, as a list just come has with reduced motion, only fades)
     return all.filter(a => a.effect instanceof KeyframeEffect && a.effect.getKeyframes()
       .some(frame => frame.transform && !/^(none|translate[XY]\(0(px)?\))$/.test(String(frame.transform)))).map(a => a instanceof CSSAnimation ? a.animationName : a.id);
@@ -280,12 +281,14 @@ test("changing an order starts with its quantities and a slow refresh leaves edi
     await route.continue();
   });
   const response = page.waitForResponse(endpoint);
-  const qty = page.locator(".items .step-n").first();
+  const qty = page.locator(".items .pic-n").first();
   try {
     await page.locator(`a[href$="?change=${code}"]`).click();
     await expect(page).toHaveURL(url + "?change=" + code);
     await expect(qty).toHaveText("1");
-    await page.locator(".items .step-more").first().click();
+    // (there since the page opened, it's folded: a tap opens it, T240)
+    await page.locator(".items .pic-open").first().click();
+    await page.locator(".items .pic-more").first().click();
     await expect(qty).toHaveText("2");
   } finally {
     resume();
@@ -354,8 +357,11 @@ test.describe("T66 #14 merchant startup", () => {
     await expect(page.locator(".wb-name")).toBeVisible();
     const cold = await links();
     expect(cold).toContainEqual(expect.stringMatching(/^\/tuan\/assets\/my-[A-Z0-9]+\.js$/));
+    // (what the app asks for once all of the page is here, translated.ts, isn't part of its start)
+    const app = [...scripts].find(path => path.includes("/app-"))!;
+    const [, late] = /addEventListener\("load",[^"]*import\("([^"]+)"\)/.exec(await (await request.get(app)).text())!;
     for (const path of scripts) {
-      if (!path.includes("/assets/") || path.includes("/app-")) continue;
+      if (!path.includes("/assets/") || path === app || path === late) continue;
       expect(cold).toContain(path);
     }
     expect([...buyer].some(path => path.includes("/my-"))).toBe(false);
