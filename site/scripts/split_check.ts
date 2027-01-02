@@ -13058,6 +13058,9 @@ async function ticking() {
   ok(labels.length === 2 && labels.every((l) => l?.startsWith("标成已转：") && l.includes("$30.00")), `结清: a ring at the start of each transfer still to come, saying what it does (${labels.join(" | ")})`);
   const found = (await new AxeBuilder({ page: pa }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.flatMap((v) => v.nodes.map((n) => `${v.id} ${JSON.stringify(n.target)}`));
   ok(!found.length, `the rings: nothing found by axe${found.length ? `\n     ${found.join("\n     ")}` : ""}`);
+  // (the picture and the ways to settle are over the list: on this phone its first row is under the buttons at the foot)
+  await rings.first().evaluate((e) => e.scrollIntoView({ block: "center" }));
+  await nap(200);
   const size = (await rings.first().boundingBox())!;
   ok(size.width >= 48 && size.height >= 48, `each ring is a crowded target's size (${Math.round(size.width)}x${Math.round(size.height)})`);
 
@@ -13347,9 +13350,14 @@ async function firstScreen() {
   for (const amount of ["15", "25", "35", "45", "55"]) await spend(p, amount);
   await openPeople(p);
   const name = p.locator("#split-add-person");
+  // (each is asked about since 2026-12-31: in from now on)
+  const later = p.locator("dialog[open] .split-answer", { hasText: t("countInLater") });
   for (let i = 6; i <= 30; i++) {
     await name.fill(`Guest ${i}`);
     await name.press("Enter");
+    await later.click();
+    await later.waitFor({ state: "hidden" });
+    await p.waitForTimeout(350);
   }
   await p.waitForFunction(`JSON.parse(localStorage.getItem(${JSON.stringify(KEPT)})).held[0].server.members.length === 30`);
   const { server, key } = (await keptBy(p)).held[0];

@@ -58,7 +58,7 @@ function litIn(step: Step): HTMLElement | null {
     case "plan":
       return one("#split-settle svg.split-graph");
     case "mark":
-      return one("#split-settle .split-due:has(> .split-due-ring:not(.is-paid))");
+      return one("#split-settle .split-due-ring:not(.is-paid)")?.closest<HTMLElement>(".split-due") ?? null;
     case "done":
       return null;
   }
