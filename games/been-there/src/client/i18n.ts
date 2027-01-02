@@ -351,6 +351,7 @@ const S = {
   turnTap: ["点一下，画面就转过去", "Tap here and the picture turns"],
   sentToImmigration: ["送去入境审查", "Sent to Immigration"],
   shakeSetting: ["摇一摇掷骰子", "Shake to roll"],
+  holdHint: ["按住不放，先摇一摇再掷", "Hold it to shake the dice first"],
   shakeHint: ["摇一摇手机也能掷", "Or shake the phone to roll"],
   shakeEnable: ["开启摇一摇", "Turn on shake to roll"],
   shakeAsk: ["手机会问能不能读动作，选「允许」", "The phone will ask about motion: choose Allow"],

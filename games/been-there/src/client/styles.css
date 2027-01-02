@@ -2868,8 +2868,8 @@ button.trivia-opt:active {
    rising like a ball does (fast off the table, slow at the top) and falling the same way. */
 @keyframes die-throw {
   0% {
-    transform: translateY(170%) scale(0.72);
-    opacity: 0;
+    transform: translateY(var(--from-y, 170%)) scale(var(--from-k, 0.72));
+    opacity: var(--from-o, 0);
     animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
   }
   10% {
@@ -4113,6 +4113,12 @@ button.trivia-opt:active {
   animation-duration: 0.53s;
   animation-delay: calc(var(--delay, 0ms) - var(--late, 0ms));
 }
+/* (out of this phone's own hand, where they shook in the middle of the board: from there, and seen from the first frame) */
+.ride-dice.handed {
+  --from-y: 0%;
+  --from-k: 1;
+  --from-o: 1;
+}
 .ride-dice.still .die-air,
 .ride-dice.still .die-shadow,
 .ride-dice.still .die3d .cube,
@@ -4201,6 +4207,23 @@ button.trivia-opt:active {
 }
 .throw-dice .die3d .cube {
   animation: die-spin 0.53s linear infinite;
+}
+/* (in the hand, a finger on the button: shaken, not flying) */
+.throw-dice.held {
+  animation: in-hand 0.19s ease-in-out infinite alternate;
+}
+@keyframes in-hand {
+  from {
+    transform: translate(-50%, -50%) translate(-9px, 5px) rotate(-5deg);
+  }
+  to {
+    transform: translate(-50%, -50%) translate(9px, -7px) rotate(6deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .throw-dice.held {
+    animation: none;
+  }
 }
 /* Another team's token lands (a phone): a small stamp beside it, in time with the thrower's. */
 .other-stamp {

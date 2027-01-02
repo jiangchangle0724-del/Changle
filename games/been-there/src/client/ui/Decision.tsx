@@ -1,3 +1,4 @@
+import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import {
   BOARD,
@@ -30,7 +31,7 @@ import { FaceRing } from "./Hud";
 import { isNew, tell } from "./Tip";
 import { canBuildNow, nothingLeft } from "./tips";
 import { sfx } from "../sound";
-import { startThrow } from "./throwing";
+import { startThrow, useHold } from "./throwing";
 import { SambaLesson, useDanceClock } from "./Samba";
 import { quizItemText } from "./feedText";
 import { IdleNote, useIdleWarn, type IdleWarn } from "./TurnClock";
@@ -203,6 +204,25 @@ function Panel({ v, acting, act, idle, live }: { v: RoomView; acting: number | u
   );
 }
 
+/** The throw: a tap throws the dice; a finger that stays down has them in the hand first, rattling, and lifts to throw. */
+function ThrowBtn({ roll, hero, children }: { roll: () => void; hero?: boolean; children: ComponentChildren }) {
+  const down = useHold(roll, () => (prefs.holdSaid = HOLD_SAID));
+  return (
+    <HapticBtn kind="primary" wide hero={hero} onClick={roll} onDown={down}>
+      {children}
+    </HapticBtn>
+  );
+}
+/** …which a few throws say, once the shaking has been said, until it's been tried. */
+const HOLD_SAID = 3;
+function HoldHint() {
+  const [say] = useState(() => prefs.holdSaid < HOLD_SAID && !isNew("throw"));
+  useEffect(() => {
+    if (say) prefs.holdSaid += 1;
+  }, []);
+  return say ? <span class="shake-hint">{t("holdHint")}</span> : null;
+}
+
 /** The first few throws on a phone say it can be shaken; after that it's known (and in the menu). */
 const SHAKE_SAID = 3;
 /**
@@ -223,7 +243,7 @@ function ShakeToRoll({ roll }: { roll: () => void }) {
   useEffect(() => onShake(() => latest.current()), [state]);
   // (straight from the tap: nothing may come before the question, or an iPhone won't ask it)
   const ask = () => void allowShake().then((s) => setTried(s !== "on"));
-  if (state === "off" || (!say && !tried)) return null;
+  if (state === "off" || (!say && !tried)) return <HoldHint />;
   if (state === "on") return <span class="shake-hint">{t("shakeHint")}</span>;
   if (state === "ask" && !tried)
     return (
@@ -507,14 +527,13 @@ function Ask({ v, pd, seat, act, live }: { v: RoomView; pd: Pending; seat: numbe
         sfx.tap();
         act(a);
       };
+      const roll = () => throwDice(pd.jail ? { how: "roll" } : {});
       // (no "your turn" line: the banner over the board says it)
       return (
         <>
           {pd.jail ? (
             <>
-              <HapticBtn kind="primary" wide onClick={() => throwDice({ how: "roll" })}>
-                {t("rollJail")}
-              </HapticBtn>
+              <ThrowBtn roll={roll}>{t("rollJail")}</ThrowBtn>
               <Btn wide onClick={() => act({ how: "pay" })}>
                 {t("payOut")}
               </Btn>
@@ -525,20 +544,20 @@ function Ask({ v, pd, seat, act, live }: { v: RoomView; pd: Pending; seat: numbe
               )}
             </>
           ) : (
-            <HapticBtn kind="primary" wide hero onClick={() => throwDice({})}>
-              {/* (one item in the button's grid: held down, the dice rattle in the hand, hud.css) */}
+            <ThrowBtn hero roll={roll}>
+              {/* (one item in the button's grid: held down, its die rattles with the ones in the hand, hud.css) */}
               <span class="hero-in">
                 <span class="roll-die">
                   <DiceIcon />
                 </span>
                 <span>{t("roll")}</span>
               </span>
-            </HapticBtn>
+            </ThrowBtn>
           )}
           {me.jetlag && <p class="muted">{t("jetlag")}</p>}
           {/* (one line under the dice where they fit: shaking, and where building is) */}
           <div class="roll-more hint">
-            <ShakeToRoll roll={() => throwDice(pd.jail ? { how: "roll" } : {})} />
+            <ShakeToRoll roll={roll} />
             {canBuildNow(s, seat) && <span>{t("manageFirst")}</span>}
           </div>
         </>

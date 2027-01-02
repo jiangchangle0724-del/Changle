@@ -141,6 +141,47 @@ test("the first drop comes after eight turns, at the start of one, the next twen
   assert.equal(off.view().settings.drops, false);
 });
 
+test("two people who throw the moment they can still see every drop: the next throw waits till the last move has been seen, a moment", () => {
+  const t = table(2, 0);
+  let drops = 0;
+  let held = 0;
+  let longest = 0;
+  for (let i = 0; i < 4000 && drops < 10 && !t.g.s.over; i++) {
+    const { g } = t;
+    if (g.drop) {
+      // (every drop comes at the turn it's due, never one put off)
+      drops++;
+      assert.equal(g.dropTurn, g.s.turns + 1);
+      while (t.g.drop) t.step();
+      continue;
+    }
+    const n = [1, 2].find((x) => t.view(x).game!.mustAct.some((seat) => t.view(x).you.seats.includes(seat)));
+    if (n) {
+      const was = g.decision;
+      t.on(n, { t: "act", d: g.decision, a: E.decide(g.s, t.view(n).you.seats[0], g.brains) });
+      if (t.g.decision !== was) continue;
+    }
+    // Nobody is asked, though it's somebody's throw: a throw sent all the same isn't taken, and the plane is on its way.
+    else if (g.s.pending?.k === "roll" && g.s.ps[g.s.turn].dbl === 0 && !g.trivia) {
+      // (from when the token is down: till then there's the last move to watch)
+      const from = Math.max(t.clock.t, g.movedAt ?? 0);
+      const who = [1, 2].find((x) => t.view(x).you.seats.includes(g.s.turn))!;
+      const before = g.decision;
+      t.on(who, { t: "act", d: g.decision, a: {} });
+      assert.equal(t.g.decision, before, "the throw waits");
+      for (let k = 0; k < 20 && !t.g.drop; k++) t.step();
+      assert.ok(t.g.drop, "and the drop comes");
+      held++;
+      longest = Math.max(longest, t.clock.t - from);
+      continue;
+    }
+    t.step();
+  }
+  assert.ok(drops >= 8, `${drops} drops`);
+  assert.ok(held > 0, "some of them had to be waited for");
+  assert.ok(longest <= DROP.stamp + 20, `${longest} ms at the longest: a new stamp's postcard`);
+});
+
 test("nobody throws while it falls; the phones' catches are told to the others, and the bank pays when it's down", () => {
   const t = table(2, 1);
   const d = toDrop(t);

@@ -11,7 +11,7 @@
 // a phone's own, in the corner of the sky: the big screen has its own, ui/Departures.tsx),
 // the stamp that comes down beside the token on landing and the city's name. The whole move is one
 // loop on the animation clock, from the server's moment of the throw.
-import { useLayoutEffect, useMemo, useRef } from "preact/hooks";
+import { useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { BOARD, CITY_AT, GROUPS, JOURNEY_CARDS, POSTCARDS } from "../../engine";
 import type { DiceId } from "../../room/protocol";
 import { CharacterArt, type Mood } from "../art/characters";
@@ -30,6 +30,7 @@ import { shotAt, type Shot } from "./rideCam";
 import { realStamp, stage } from "./stage3d";
 import { paintStamp } from "./stampPaint";
 import { DoublesCall, doublesKind } from "./Doubles";
+import { inHandLately } from "./throwing";
 
 const N = BOARD.length;
 
@@ -398,6 +399,8 @@ export function Ride({
   const land = CITY_AT[landAt];
   const group = land ? GROUPS.find((g) => g.id === land.group) : null;
   const still = reducedMotion();
+  // (out of this phone's own hand: the drawn dice fly from where they were shaking, there from the first frame)
+  const [handed] = useState(inHandLately);
   const phone = mode !== "tv";
   const dbl = plan.rolled ? doublesKind({ doubles: plan.doubles, jail: plan.fromJail, third: plan.third }) : null;
 
@@ -992,7 +995,7 @@ export function Ride({
         </div>
       )}
       {plan.rolled && (
-        <div class={`ride-dice${still ? " still" : ""}`}>
+        <div class={`ride-dice${still ? " still" : ""}${handed ? " handed" : ""}`}>
           <p class="dice-sum num">
             {plan.thrown}
             {plan.banned && <small>{t("banShort")}</small>}

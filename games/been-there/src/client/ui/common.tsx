@@ -232,9 +232,9 @@ export function Btn(props: {
  * since Safari 26.5 only a real tap does it, so this is for the player's own taps: the dice, buying,
  * dancing). Anywhere else it's an ordinary button, and the keyboard reaches it through the switch.
  */
-export function HapticBtn(props: { onClick: () => void; children: ComponentChildren; kind?: "primary" | "quiet"; wide?: boolean; disabled?: boolean; hero?: boolean }) {
+export function HapticBtn(props: { onClick: () => void; children: ComponentChildren; kind?: "primary" | "quiet"; wide?: boolean; disabled?: boolean; hero?: boolean; /** The finger comes down on it (ui/throwing.ts useHold). */ onDown?: (e: PointerEvent) => void }) {
   return (
-    <label class={`btn haptic-btn ${props.kind ?? ""}${props.wide ? " wide" : ""}${props.hero ? " hero" : ""}${props.disabled ? " off" : ""}`} aria-disabled={props.disabled || undefined}>
+    <label onPointerDown={props.onDown} class={`btn haptic-btn ${props.kind ?? ""}${props.wide ? " wide" : ""}${props.hero ? " hero" : ""}${props.disabled ? " off" : ""}`} aria-disabled={props.disabled || undefined}>
       <input
         type="checkbox"
         class="haptic"

@@ -257,6 +257,9 @@ interface Game {
   /** When the thrower's own phone has its board back after a person's move (the camera pulls out of it once the
    * token is down): a computer that threw before it would have its dice come and go unseen. */
   backAt?: number;
+  /** When what came of the last move, or of an answer, has been seen on the phones: a drop that's due waits for it, and
+   * everybody for the drop, so it's no longer than it has to be (an end pressed has seen it all). */
+  seenAt?: number;
   /** When each human seat's last phone went away. */
   awaySince: Record<number, number>;
   /** Seats the computer was covering at the last check (to announce changes). */
@@ -443,6 +446,7 @@ export class Room {
         playedAt: undefined,
         movedAt: undefined,
         backAt: undefined,
+        seenAt: undefined,
         paused: true,
         gather: true,
         pausedAt: now,
@@ -893,8 +897,8 @@ export class Room {
       case "act": {
         if (msg.d !== g.decision) return this.toast(id, "tooLate");
         const pd = g.s.pending;
-        // (the sky is full of parcels: nobody throws)
-        if (!pd || g.drop) return;
+        // (the sky is full of parcels, or about to be: nobody throws)
+        if (!pd || g.drop || this.dropWaits(g)) return;
         const waiting = E.whoMustAct(g.s);
         const seat = pickSeat(
           msg.seat,
@@ -1287,14 +1291,18 @@ export class Room {
     return this.st.settings.drops === false ? null : turns + after;
   }
 
-  /** A drop is due, and the table is free for one: it comes once the last move has been seen, and the computer waits for it. */
+  /**
+   * A drop is due, and the table is free for one: it comes once the last move has been seen, and everybody waits for it, the
+   * team to throw too. (Quick hands put it off turn after turn, and never saw one. It's a second or two at most, and mostly
+   * none: a turn that ends with a question has been seen by the time it's answered.)
+   */
   private dropWaits(g: Game): boolean {
     return g.dropTurn != null && g.s.turns >= g.dropTurn && this.betweenTurns(g) && !this.worldWaits(g);
   }
 
-  /** When the last move has been seen on every screen. (A computer's has no landing scene, only the walk and what it cost.) */
+  /** When the last move has been seen, and what came of it. */
   private seenAt(g: Game): number {
-    return g.backAt === undefined ? (g.movedAt ?? -Infinity) + DROP.after * this.speed() : Math.max(g.playedAt ?? 0, g.backAt);
+    return g.seenAt ?? -Infinity;
   }
 
   /** The plane comes over. Nothing else goes on till everybody has seen who caught what. */
@@ -1455,6 +1463,7 @@ export class Room {
     if (g.playedAt !== undefined) g.playedAt += shift;
     if (g.movedAt !== undefined) g.movedAt += shift;
     if (g.backAt !== undefined) g.backAt += shift;
+    if (g.seenAt !== undefined) g.seenAt += shift;
     for (const t of g.trades) t.createdAt += shift;
     for (const k of Object.keys(g.awaySince)) g.awaySince[Number(k)] += shift;
   }
@@ -1488,6 +1497,8 @@ export class Room {
     let firstVisit = false;
     const mover = (s.events ?? []).find((e) => e.t === "roll" || e.t === "move") as { p: number } | undefined;
     const quick = mover && this.quick(mover.p);
+    // (and whether anything but the turn's going round came of it: that's to be seen too)
+    let came = false;
     const plays = mover ? playMs(s.events!, (s.ps[mover.p]?.turns ?? 0) + (s.turn === mover.p ? 1 : 0), quick) : 0;
     if (plays) {
       g.movedAt = now + plays * this.speed();
@@ -1500,6 +1511,7 @@ export class Room {
       countEvent((g.tally ??= s.ps.map(() => emptyTally())), e);
       // Side events don't make anyone's pending decision stale.
       if (e.t !== "manage" && e.t !== "trade" && e.t !== "bonus" && e.t !== "fine" && e.t !== "world" && e.t !== "drop") g.progress += 1;
+      if (e.t !== "turn" && e.t !== "news" && e.t !== "world" && e.t !== "drop") came = true;
       // (every screen plays a throw's ride and landing from now: the turn clock waits for them)
       if (e.t === "roll" || e.t === "move") {
         g.moveAt = now;
@@ -1517,6 +1529,11 @@ export class Room {
       }
       else if (e.t === "jail" && e.p === s.turn) landed = null; // (sent to Immigration from wherever it stood)
       this.watch(e);
+    }
+    if (came) {
+      const from = plays ? g.movedAt! : Math.max(now, (s.events ?? []).some((e) => e.t === "bags") ? g.movedAt! : 0);
+      const seen = from + (firstVisit && !quick ? DROP.stamp : DROP.after) * this.speed();
+      g.seenAt = plays ? seen : Math.max(g.seenAt ?? 0, seen);
     }
     if (s.events) s.events = [];
     const pd = s.pending;
@@ -2477,7 +2494,7 @@ export class Room {
       s: pub,
       seats: g.seats,
       // (while parcels fall, everybody's hands are full)
-      mustAct: g.drop ? [] : E.whoMustAct(s),
+      mustAct: g.drop || this.dropWaits(g) ? [] : E.whoMustAct(s),
       decision: g.decision,
       startedAt: g.startedAt,
       endsAt: g.endsAt,

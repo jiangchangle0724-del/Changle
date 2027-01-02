@@ -188,13 +188,34 @@ test("立体棋盘：飞机和包裹画在棋盘上面，不再用图片；手�
   await expect.poll(async () => (await rain())?.look, { timeout: 15_000 }).toBe("air");
   await expect.poll(async () => (await rain())?.up.reduce((a, b) => a + b, 0) ?? 0, { timeout: 15_000 }).toBeGreaterThan(1);
   await expect(p.page.locator(".drop-pics")).toHaveCount(0);
-  // (a test machine draws this a frame or two a second: what was touched counts all the same)
+  // (A test machine draws this a frame or two a second, and a parcel looked up and then touched has fallen on by the time the
+  // touch gets there: here the finger comes down in the same moment.)
   const start = await room(p.page);
   const mine = start.game.seats.indexOf(Object.values(start.members)[0].team);
-  const had = await grab(p.page, async () => (await p.page.locator(".drop.fall").count()) === 0, { only: 2 });
+  const touch = () =>
+    p.page.evaluate(() => {
+      for (let i = 0; i < 24; i++) {
+        const at = (window as Look).__dropAt?.(i);
+        if (!at || at.y < innerHeight * 0.14 || at.y > innerHeight * 0.88) continue;
+        document.elementFromPoint(at.x, at.y)!.dispatchEvent(new PointerEvent("pointerdown", { clientX: at.x, clientY: at.y, pointerId: 7, pointerType: "touch", isPrimary: true, bubbles: true }));
+        return (window as Look).__dropAt?.(i) ? -1 : i;
+      }
+      return null;
+    });
+  const had: number[] = [];
+  await expect
+    .poll(
+      async () => {
+        const i = await touch();
+        if (i !== null) had.push(i);
+        return had.length;
+      },
+      { timeout: 20_000, intervals: [50] },
+    )
+    .toBeGreaterThan(2);
+  expect(had).not.toContain(-1);
   await expect(p.page.locator(".drop")).toHaveCount(0, { timeout: 40_000 });
   const e = (await room(p.page)).feed.map((f) => f.e).filter((x) => x?.t === "drop").at(-1)!;
-  expect(had.length).toBeGreaterThan(0);
   expect(e.got![mine]).toBe(had.length * 5);
   await expect.poll(rain, { timeout: 15_000 }).toBeNull();
   expect(p.errors).toEqual([]);

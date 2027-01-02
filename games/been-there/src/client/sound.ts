@@ -533,6 +533,10 @@ export const sfx = {
   dice: () => {
     [0, 0.06, 0.11, 0.19].forEach((at, i) => burst(0.04, { at, freq: 1800 + i * 300, q: 4, vol: 0.12 }));
   },
+  /** The dice shaken in the hand, the `n`th shake of it: two knocks, never quite the same, quiet under what's to come. */
+  rattle: (n: number) => {
+    [0, 0.052, 0.085].slice(n % 3 ? 0 : 1).forEach((at, i) => burst(0.03, { at, freq: 1500 + ((n * 5 + i * 3) % 7) * 190, q: 4.5, vol: 0.055 + (i % 2) * 0.02 }));
+  },
   /** The till: a bell and the drawer. */
   coin: () => {
     burst(0.05, { freq: 2500, q: 1.5, vol: 0.08 });

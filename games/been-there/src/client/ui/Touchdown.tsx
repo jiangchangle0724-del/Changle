@@ -45,12 +45,12 @@ function latestStamp(v: RoomView, seats: number[] | null): Landing | null {
   return null;
 }
 
-/** Something is up on a clock: an auction, Shanghai's quiz, Seoul's silence or a table vote. */
+/** Something is up on a clock: an auction, Shanghai's quiz, Seoul's silence, a table vote or a drop. */
 function onClock(v: RoomView): boolean {
   const g = v.game;
   if (!g) return false;
   const now = serverNow();
-  return !!g.auction || !!g.quiz || (g.silenceUntil ?? 0) > now || (g.deadline ?? 0) > now;
+  return !!g.auction || !!g.quiz || !!g.drop || (g.silenceUntil ?? 0) > now || (g.deadline ?? 0) > now;
 }
 
 /** Whether the landing's team has thrown the dice again since. */
@@ -76,9 +76,9 @@ export function Touchdown({ v, big, after, busy, onUp }: { v: RoomView; big?: bo
   // The newest view, for the timers below.
   const latest = useRef(v);
   latest.current = v;
-  // (a postcard lies clear of the card with the question: only an auction, the room's eyes on one city,
-  // sends it off; the big screen's scene covers everything, and gives way to any clock)
-  const inTheWay = (r: RoomView) => (big ? onClock(r) : !!r.game?.auction);
+  // (a postcard lies clear of the card with the question: only an auction, the room's eyes on one city, or
+  // a drop, everybody's on the sky, sends it off; the big screen's scene covers everything, and gives way to any clock)
+  const inTheWay = (r: RoomView) => (big ? onClock(r) : !!r.game?.auction || !!r.game?.drop);
   const clocked = inTheWay(v) || !!busy;
   const busyNow = useRef(busy);
   busyNow.current = busy;

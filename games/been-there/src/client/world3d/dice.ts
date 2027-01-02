@@ -100,8 +100,9 @@ const X = new Vector3(1, 0, 0);
 const Y = new Vector3(0, 1, 0);
 
 /** Beside the thrower at `mover`: the nearest stretch of the band with room for `n` dice clear of the
- * `tokens`, the viewer's side of it for choice (an angle round the board). */
-function spot(mover: { x: number; y: number }, tokens: { x: number; y: number }[], toViewer: Vector3, n: number): number {
+ * `tokens`, the viewer's side of it for choice (an angle round the board), for a camera at `yaw`. */
+export function beside(mover: { x: number; y: number }, tokens: { x: number; y: number }[], yaw: number, n = 2): number {
+  const toViewer = { x: Math.sin(yaw), z: Math.cos(yaw) };
   const phi = Math.atan2(mover.y, mover.x);
   let best = { score: -Infinity, a: phi };
   for (const d of [24, -24, 38, -38, 52, -52, 68, -68, 90, -90]) {
@@ -127,13 +128,14 @@ function spot(mover: { x: number; y: number }, tokens: { x: number; y: number }[
  * Lay a throw out: `values` thrown by the team standing at `mover` (board units, the table unturned),
  * the camera's `yaw`, everyone's tokens at `tokens`. The dice come from the viewer's side and lie on
  * the board's inner band beside the thrower, clear of the tokens, on whichever side has room. `held`:
- * where each die is in the hand, if they were shaking there (they're let go from where they are).
+ * where each die is in the hand, if they were shaking there (they're let go from where they are), and
+ * `at` where the hand meant them to lie (`beside`, as it closed).
  */
-export function layThrow(key: number, values: number[], mover: { x: number; y: number }, tokens: { x: number; y: number }[], yaw: number, held?: Vector3[]): Throw[] {
+export function layThrow(key: number, values: number[], mover: { x: number; y: number }, tokens: { x: number; y: number }[], yaw: number, held?: Vector3[], at?: number): Throw[] {
   const r = rand(key * 7919 + 13);
   const toViewer = new Vector3(Math.sin(yaw), 0, Math.cos(yaw));
   const n = values.length;
-  const a = spot(mover, tokens, toViewer, n);
+  const a = at ?? beside(mover, tokens, yaw, n);
   const out: Throw[] = [];
   for (let i = 0; i < n; i++) {
     const o = (i - (n - 1) / 2) * (DIE + 12);
@@ -155,11 +157,9 @@ export function layThrow(key: number, values: number[], mover: { x: number; y: n
   return out;
 }
 
-/** Where the hand is over the board: the viewer's side of where a throw by the team at `mover` would lie. */
-export function handOver(mover: { x: number; y: number }, tokens: { x: number; y: number }[], yaw: number, out: Vector3): Vector3 {
-  const toViewer = out.set(Math.sin(yaw), 0, Math.cos(yaw));
-  const a = spot(mover, tokens, toViewer, 2);
-  return out.set(Math.cos(a) * BAND + toViewer.x * HELD.back, HELD.high, Math.sin(a) * BAND + toViewer.z * HELD.back);
+/** Where the hand is over the board: the viewer's side of where its throw will lie, `at` round the board (`beside`). */
+export function handOver(at: number, yaw: number, out: Vector3): Vector3 {
+  return out.set(Math.cos(at) * BAND + Math.sin(yaw) * HELD.back, HELD.high, Math.sin(at) * BAND + Math.cos(yaw) * HELD.back);
 }
 
 const M = new Matrix4();
@@ -394,6 +394,9 @@ export class Dice3D {
   private held = 0;
   private over = new Vector3();
   private soon = 0;
+  /** Where the hand's throw will lie, round the board: chosen as it closes, and kept. (Chosen anew each frame, the hand
+   * jumped across the board as the answer came: the thrower's token counts as there already.) */
+  private aim = 0;
   /** Out of the hand into the throw: where each die was let go and how it was turned, and how far the
    * easing out of the shake has got (1: done). */
   private letGo = [
@@ -481,7 +484,7 @@ export class Dice3D {
           this.letGo[i].p.copy(x.mesh.position);
           this.letGo[i].q.copy(x.mesh.quaternion);
         });
-      this.lay = layThrow(d.key, d.values, mover, tokens, yaw, held ? this.letGo.map((l) => l.p) : undefined);
+      this.lay = layThrow(d.key, d.values, mover, tokens, yaw, held ? this.letGo.map((l) => l.p) : undefined, held ? this.aim : undefined);
       this.ease = held ? 0 : 1;
       this.gone = 0;
       this.at = { x: this.lay.reduce((s, t) => s + t.to.x, 0) / this.lay.length, y: this.lay.reduce((s, t) => s + t.to.z, 0) / this.lay.length };
@@ -491,9 +494,10 @@ export class Dice3D {
       if (!d && holder) {
         // In the hand: the two go round each other in the air, tumbling, until the throw comes.
         this.key = null;
+        if (!this.held) this.aim = beside(holder, tokens, yaw);
         this.held += dt;
         this.soon = HELD.soon;
-        handOver(holder, tokens, yaw, this.over);
+        handOver(this.aim, yaw, this.over);
         const k = Math.min(1, this.held / HELD.grow);
         this.dice.forEach((die, i) => {
           die.mesh.visible = true;

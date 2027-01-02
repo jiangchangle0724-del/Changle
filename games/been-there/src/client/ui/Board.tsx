@@ -31,7 +31,7 @@ import { BEAT, beatsOf, cardDrawnAt, moveInPlay, noteStamp, planMove, ridesOn, s
 import { sfx } from "../sound";
 import { World3D } from "./World3D";
 import { world3dWanted } from "./want3d";
-import { thrownAt, useThrowing } from "./throwing";
+import { thrownAt, useGrip, useThrowing } from "./throwing";
 import { useWorldMoment } from "./World";
 import { aimOf, type Aim } from "./aim";
 import { SPOT_MS, justSpotted, useSpot } from "./spot";
@@ -487,6 +487,8 @@ export function Board({
   const { focus, at: focusAt } = useFocus(v, !!big, finale);
   const rig = useRef<Rig | null>(null);
   const throwing = useThrowing();
+  // (a finger is down on the throw button: the dice are in the hand)
+  const grip = useGrip() && !ride && s.pending?.k === "roll" && v.you.seats.includes(s.pending.who);
   useRentFx(v, rig, !!big);
   const { fx, fallen } = useBoardFx(v);
   // (a team gone broke walks to where it went broke before it falls: useBoardFx)
@@ -584,7 +586,7 @@ export function Board({
   const drawnThrow = useRef(-1);
   if (tap.current.at !== thrownAt()) tap.current = { at: thrownAt(), last: drawnThrow.current };
   drawnThrow.current = thrown?.id ?? -1;
-  const holding = w3d && throwing && !ride && tap.current.last === drawnThrow.current && v.you.seats.includes(s.turn) ? s.turn : null;
+  const holding = w3d && (grip || (throwing && !ride && tap.current.last === drawnThrow.current)) && v.you.seats.includes(s.turn) ? s.turn : null;
   useEffect(() => {
     if (holding === null) return;
     const hand = { seat: holding };
@@ -904,8 +906,8 @@ export function Board({
         />
       )}
       {/* (this phone's dice are in the air: they tumble at once, before the server answers) */}
-      {throwing && !ride && (
-        <div class="throw-dice" aria-hidden="true">
+      {(grip || throwing) && !ride && (
+        <div class={`throw-dice${grip ? " held" : ""}`} aria-hidden="true">
           <Dice dice={[3, 5]} seed={7} size={40} look={teamOf(v, s.turn)?.dice} />
         </div>
       )}

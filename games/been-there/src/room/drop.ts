@@ -27,8 +27,10 @@ export const DROP = {
   target: 500,
   /** What a computer team catches, of each 100 there are: from, to. */
   bot: [42, 82],
-  /** What came of the last move has been seen, its money too, this long after the token is down (ms). */
+  /** What came of the last move has been seen, its money too, this long after the token is down or the answer is in (ms)… */
   after: 900,
+  /** …and a first visit's postcard (client/ui/Touchdown.tsx: up for 1.9 s, and out of the way). */
+  stamp: 2700,
   /** No world event (engine/world.ts) for so long after one. */
   quiet: 60_000,
   /** The plane comes over, and what to do is on the screen, this long (ms); then the first one falls… */

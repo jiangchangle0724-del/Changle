@@ -21,7 +21,7 @@ import { JoinIn, cameLate, openTeams } from "./JoinIn";
 import { ForfeitHold } from "./Forfeit";
 import { Gather } from "./Gather";
 import { FullscreenButton, FullscreenGuide } from "./Fullscreen";
-import { useHeld, useRerenderAt } from "./held";
+import { useHeld, useLeaving, useRerenderAt } from "./held";
 import { useSide } from "./floats";
 import { Dock, FaceRing, InForce, Rivals, Wallet, wayTo, type Panel } from "./Hud";
 import { ChevronIcon } from "./icons";
@@ -149,6 +149,10 @@ export function Game({ v }: { v: RoomView }) {
   const open = claiming || (asked && !(claim && (claimOurs || showing(claim))) && (!riding || urgent));
   // (only the big round button: no card over the table)
   const bare = open && !claiming && isBare(v);
+  // (and going, it goes with what was just answered on it: hud.css .playwin[data-open="0"])
+  const asIs = { v, bare, wait: riding && !urgent };
+  const leaving = useLeaving(asIs, open && !claiming, 220);
+  const look = open ? asIs : leaving;
   // (the sheets leave the board to be seen above them, or beside them: ui/common.tsx Sheet)
   const another = panel !== null || rival !== null || place;
   const gathering = gather && !looking && !another && !menu;
@@ -180,9 +184,9 @@ export function Game({ v }: { v: RoomView }) {
   // What this phone has to answer is always first on the card. Each part is keyed, so it keeps its state (a half-made bid, a chosen option). (The quiz here
   // is only the card for a phone it isn't for, to read: the one to answer pops up, QuizPop.)
   const parts: Record<Part, preact.JSX.Element | null> = {
-    card: <TurnCard key="card" v={v} wait={riding && !urgent} />,
-    decision: claiming ? <ClaimAsk key="claim" v={v} claim={claim!} /> : <Decision key="decision" v={v} live={bare && !quiet} />,
-    trivia: <TriviaCard key="trivia" v={v} />,
+    card: <TurnCard key="card" v={look.v} wait={look.wait} />,
+    decision: claiming ? <ClaimAsk key="claim" v={v} claim={claim!} /> : <Decision key="decision" v={look.v} live={bare && !quiet} />,
+    trivia: <TriviaCard key="trivia" v={look.v} />,
   };
   // A new question goes back to the top of the card (the player may have scrolled down in the last one).
   const playBody = useRef<HTMLDivElement>(null);
@@ -205,7 +209,7 @@ export function Game({ v }: { v: RoomView }) {
     );
   return (
     <div
-      class={`game ${side ? "side-by" : "stacked"}${myMove ? " my-move" : ""}${open && !bare ? " play-open" : ""}${bare ? " bare-up" : ""}${ride ? " riding" : ""}${riding ? " away" : ""}${sheetUp ? " sheet-up" : ""}${tip ? " tip-up" : ""}${claimOn ? " claim-on" : ""}${falling ? " drop-on" : ""}`}
+      class={`game ${side ? "side-by" : "stacked"}${myMove ? " my-move" : ""}${open && !bare ? " play-open" : ""}${look.bare ? " bare-up" : ""}${ride ? " riding" : ""}${riding ? " away" : ""}${sheetUp ? " sheet-up" : ""}${tip ? " tip-up" : ""}${claimOn ? " claim-on" : ""}${falling ? " drop-on" : ""}`}
     >
       <main class="stage" key="stage">
         <Board
@@ -263,7 +267,7 @@ export function Game({ v }: { v: RoomView }) {
       </div>
       {/* Always built, up or not: a half-made choice survives a look at the board. */}
       <section
-        class={`playwin p-play${bare ? " bare" : ""}${claiming ? " claiming" : ""}`}
+        class={`playwin p-play${look.bare ? " bare" : ""}${claiming ? " claiming" : ""}`}
         ref={card}
         aria-label={t("tab_play")}
         data-open={open ? "1" : "0"}

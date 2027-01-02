@@ -553,7 +553,7 @@ server's moment of the throw (`ui/ridePlan.ts`; the beat sheet's clock is `room/
 
 | ms from the throw | what happens |
 | --- | --- |
-| 0 | the dice tumble (on the thrower's phone from the press, before the server answers) |
+| 0 | the dice are thrown (on the thrower's phone they're in the hand from the finger's first touch, and wait there for the server's answer) |
 | 600 | they settle, the number jumps out; the camera pushes in for 300 ms, without turning |
 | 900 | the walk: 290 ms a space, a long move steps along (3 s at most), never under 230 ms a space: each space can be counted as it's stepped on (12-22, Steve: slower; it was 200 and 150) |
 | land | the stamp comes down (80 ms; the 3D board's real one has been falling for 300), holds (120 ms), lifts and leaves its ink; Immigration's gate +400 ms |
@@ -1136,11 +1136,21 @@ site's own toys (`site/scripts/toy`), so the game looks like the rest of changle
 
 * **Your turn.** The edge of the screen glows gel twice, with the airport chime and a buzz. On the
   big screen the chime is the next team's boarding call, its flight number on the departures board.
-* **The dice** are in the air the moment the button is pressed (under 0.1 s), clack twice as they
-  land, and their number comes up with a tick. They are cubes (`art/dice.tsx`, CSS 3D) that come to
-  rest as dice do on a table seen from a chair: the number on the top face, two sides showing, their
-  shadow on the table under them, staying there while they're in the air. Held down, the throw
-  button rattles its die in the hand.
+* **The dice are in the hand** the moment a finger is on the button, not when it lifts (`useHold` in
+  `ui/throwing.ts`): the two go round each other in the air on the viewer's side of the token, and rattle for as
+  long as the finger stays (every 185 ms, with a tick in the hand). Lifted, they're thrown from
+  there; slid off the button and lifted, they're put down again. A tap is the same, only quick. So there's
+  something to do with a throw besides making it, for whoever likes to: three throws say so under the
+  button, or until it's been tried. Where the hand is is chosen once, as it closes, and the throw lies where it aimed
+  (chosen anew each frame, the hand jumped across the board as the answer came: the token counts as
+  there already). On the drawn board they shake in the middle and fly from there, seen from the first
+  frame (`.ride-dice.handed`). They clack twice as they land, and their number comes up with a tick.
+  The drawn ones are cubes (`art/dice.tsx`, CSS 3D) that come to rest as dice do on a table seen from a chair: the
+  number on the top face, two sides showing, their shadow on the table under them, staying there while
+  they're in the air.
+* **What's answered leaves as it was** (`useLeaving` in `ui/held.ts`). The round button, or a card with its
+  question, goes out with what was on it. The next question is known by then, the dice still in the
+  air: it used to show on the way out for a tenth of a second, and told the landing.
 * **Doubles** (`ui/Doubles.tsx`): as the dice settle they knock together and light up, and the call
   pops up: 双数！再掷一次 in gold (out of Immigration: 免费出关, no second throw). The third in a row
   is speeding: 连掷三次双数！超速 in red with the police lights, red at the screen's left edge and
@@ -1190,7 +1200,9 @@ site's own toys (`site/scripts/toy`), so the game looks like the rest of changle
   highest gets its crown and the $50, and the coins go to the teams as the table comes back (3.2 s). A phone
   that has never caught one has a ring round the first. The big screen shows the same sky and says to look at
   the phones; a catch bursts there in its team's colour. Nobody can throw meanwhile, and a question that was
-  due gives way. With reduced motion nothing falls: each is in one place while it lasts.
+  due gives way. Nor is the team to throw asked while one is about to come: quick hands threw first, and
+  put it off turn after turn. It comes as soon as the last move has been seen (`DROP.after`, 0.9 s from its
+  token down; 2.7 s with a new stamp's postcard; at once when the turn ended with a press). With reduced motion nothing falls: each is in one place while it lasts.
   It's drawn after the table with a light of its own and no perspective (a unit is a px), in the
   colours things are made of, untoned: a toy on a sky, not a thing in the room. Under 60,000 triangles,
   nothing to fetch; without the 3D layer the same models' pictures (`scripts/toys/drop.cjs`, 130 KB,
