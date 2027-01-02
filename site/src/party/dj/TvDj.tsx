@@ -468,6 +468,12 @@ export default function TvDj({ v }: { v: DjView }) {
   // 走出来 (Jan 1, Steve: "感觉人物像是能走出屏幕撩你的感觉"): she walks up to the glass once a song by herself, and when a phone calls her; the video gives
   // way to her meanwhile (YouTube's player is never covered), what's under it waits
   const [upClose, setUpClose] = useState(false);
+  // (and whether she can at all on this screen: the phones offer it only then. Said again with each song: a screen that isn't the speaker yet isn't listened to)
+  const [walks, setWalks] = useState<boolean | null>(null);
+  const beating = !!v.deck?.grid;
+  useEffect(() => {
+    if (walks !== null && v.walks !== undefined && v.walks !== walks && v.phase !== "wait" && v.phase !== "end") g("walks", { can: walks });
+  }, [walks, v.walks, v.phase, song?.id, beating, g]);
   const calls = useRef(0);
   useRoomEvent((e) => {
     if (e.k === "fx" && e.fx === "closer") calls.current++;
@@ -584,7 +590,7 @@ export default function TvDj({ v }: { v: DjView }) {
         />
       )}
       {/* (all night, whole songs too: over the video when it's over the whole TV; the host can turn her off from their phone) */}
-      {live && v.phase !== "end" && v.dancer !== false && <Coach clock={coachClock} mood={mood} look={look} outfit={outfit} drawn={drawn} first={danceFirst} light={light} over={covered} act={act} onNear={setUpClose} />}
+      {live && v.phase !== "end" && v.dancer !== false && <Coach clock={coachClock} mood={mood} look={look} outfit={outfit} drawn={drawn} first={danceFirst} light={light} over={covered} act={act} onNear={setUpClose} onWalks={setWalks} />}
       {live && v.deck && (
         <TubePlayer
           v={v}

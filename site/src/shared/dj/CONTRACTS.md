@@ -132,7 +132,12 @@ wait ──speaker: live──▶ warm ──15 min──▶ build ──15 min�
   lets go of it while another app's in front), or a TV that can't read the pictures in time (every other one
   first): a small animated picture of the same film (`DancerLoop.tsx`, made by `film/loop.py`), and the film
   tried again, never an older figure (Steve on Dec 25: "为什么老的模特又出来了？"; those are only for the checks,
-  `Coach.tsx` `OldCoach`). She dances on the speaker's own beat (a whole song's own beat while one plays, found on
+  `Coach.tsx` `OldCoach`). Since Jan 1 her films come as video too (`film/tape.ts`, WebCodecs: an iPad's Safari, Chrome,
+  Edge; a TV's own browser keeps the pictures), and six outfits and four dances only so; what she wears to a song is `WARDROBE`'s,
+  the next of it with each `wear`. **And she comes up to the glass** (Steve: "可以让人物前进后退类似的，感觉人物像是能走出屏幕撩你的感觉"):
+  `ACTS`, filmed by a camera that stood still, so she grows as she nears; by herself once a song between two of her dances, and on the
+  next bar when a phone says `closer`. The song's video slides aside for it (nothing may lie over YouTube's player); it waits
+  while that fills the TV, while somebody sings or the song's paused. She dances on the speaker's own beat (a whole song's own beat while one plays, found on
   the TV; nothing about it goes to the room now), a beat of the song a beat of the dance: in 3D one
   of her dances (`dancer/dances.ts`: those of her look within a quarter of the song's tempo, at
   least two, eight bars each, the same on every screen; with no song, standing easy). **Her looks**
@@ -225,6 +230,9 @@ card C4, the big screen's C5 (`docs/codex-tasks/dj/`).
 | `still` | a big screen | Since Dec 23: the night's on and this screen plays nothing: its page was opened again (a browser plays no sound till it's pressed), or it takes the place of a TV that went. Taken from the screen that played (the same browser's id) at once, from another only once that one's line has been closed `DECK.goneMs` (8 s); never while one plays. `deck.still`: the music holds where it stopped (`paused`, from the moment the TV's line closed), nothing comes up, the phones' player rests and says to press 接着放. Over with `play` from that screen, or its `grid` (an older page). Since Dec 25 a page opened again says both by itself, a moment apart ("The night opens by itself", below); only one that can't start waits. Since Dec 26 a song somebody had paused before the screen went (`keep`, the room's own) stays paused when one is back; `play` with `press` (a finger on 接着放 there) carries it on. |
 | `voice` `{ on }` | anyone (since Dec 24) | 报幕 on the big screen, on (the default) or off: `voice` in the view (below). |
 | `dancer` `{ on }` | anyone (Dec 24: beside 视频铺满电视 in everybody's player; till then the host) | The dancer on the big screen (Steve on Nov 18: "需要有个按钮可以关闭模特跳舞"), on (the default) or off: `dancer` in the view; another set keeps it. Off, the big screen lets go of her (her model and its drawing). |
+| `closer` | anyone (Jan 1), once in 40 s for the room (`CLOSER`), where the big screen has said she can (`walks`) | 叫她过来: she comes up to the glass. An fx for the big screen, and `closer` (when) in the view, for the phones' key. |
+| `wear` | anyone (Jan 1), once in 4 s | 换一套: she puts on the next of what goes with the song, for every song from now on: `wear` in the view, how many times; another set keeps it. |
+| `walks` `{ can }` | the speaker (Jan 2) | Whether her films play as video here, so that she can come up to the glass: `walks` in the view; no phone offers 叫她过来 or 换一套 till it says so. |
 | `shuffle` `{ on }` | anyone (Dec 24, Steve: "为什么只有我能看到shuffle 和设置，应该所有人都能看到"; till then the host), or the speaker | The 歌单 in a random order (随机) or first come, first played (按顺序, the default): `shuffle` in the view. Another set keeps it. |
 | `juke` `{ on }` | the speaker | 点歌模式 (the jukebox, Steve on Nov 5: "关闭 drop ... 当成一个点歌器，播放完一首歌，下一首歌就自动播放"), the booth's only way since Nov 12 ("不需要drop了": on in a new booth, and once in one saved before, `rev` 2). Off (the build-up and DROP, still in the engine) only from the speaker's word, which no page sends: the engine's tests use it, and the big screen switches a booth an older page turned off back on. Another set keeps it. |
 | `full` `{ on }` | anyone, or the speaker | The song's video over the whole TV, or back in its corner (the default): `full` in the view. Another set starts in the corner. |

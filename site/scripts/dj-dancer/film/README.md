@@ -39,7 +39,7 @@ Steve：「多设计中国网上比较火的几套纯欲风的服装，和西方
 - **走到屏幕前**（`closer-…`，`../mocap/closer.py`）：从跳舞的地方走四步到屏幕前，撩头发，俯身勾勾手指，眨眼，飞吻，挥手，转身走回去，回头看一眼。别的舞镜头跟着她的胯走，这一段镜头不动（`take.eye`，就在电视页面「看」她的那个位置），所以走近了就真的变大；每张图只存她占的那一块（文件头的 `box`，`box.py`），地板在她脚下的位置是 `ground`，页面自己算她多大、站哪儿（`DancerFilm.tsx`）。走秀 `strut` 也是这种镜头，走近一米三再退回去。
 - 飞吻落在玻璃上的唇印是 `../kiss.py` 算出来的。
 - 新的这些**只有视频版**（`films.ts` 的 `video: true`）：电视自带的浏览器放不了，还是原来那些。
-- **在 GitHub 的机器上画**（`.github/workflows/dj-film.yml`）：推一个 `claude/dj-draw-…` 开头的分支，里面放 `draw.json`（`{"films": ["tease-slip"]}`；加 `"only": "60,206"` 只画那几张来看）。十台一起，一支舞几分钟，走到屏幕前的半小时；成品在那次运行的 `films`（`gh run download`）。只能画动作许可可以外传的（`dances/`，MIT），`own-idol*` 那几支和真丝长裙只能在自己机器上画。
+- **在 GitHub 的机器上画**（`.github/workflows/dj-film.yml`）：推一个 `claude/dj-draw-…` 开头的分支，里面放 `draw.json`（`{"films": ["tease-slip"]}`；加 `"only": "60,206"` 只画那几张来看）。十台一起，一支舞几分钟，走到屏幕前的半小时；成品在那次运行的 `films`（`gh run download`）。画好的原图留三天，只想重新洗一遍就写 `"again": <那次运行的号码>`。只能画动作许可可以外传的（`dances/`，MIT），`own-idol*` 那几支和真丝长裙只能在自己机器上画。
 
 ## 做一部
 
@@ -72,7 +72,7 @@ python3 stand.py silk-ballet         # 跳这支舞她该站哪儿，手才不�
 ## 想改
 
 - 礼服颜色：`films.json` 的 `look.dress`。浅金色在电视上远看和皮肤一个颜色，别用。
-- 短裙：腿抬得快，大腿会从裙子里戳出来一小块。`her.py` 的 `off_her` 画之前把那一处裙子往外顶（只在真戳出来的那几张）。
+- 短裙：腿抬得快，大腿会从裙子里戳出来一小块。`her.py` 的 `off_her` 画之前把那一处裙子往外顶（只在真戳出来的那几张）。1 月 2 日起里面那条短裤也算：以前只躲皮肤，裙子陷进短裤里，裤脚那一圈白缎子上就有两个洞。
 - 动作大的舞，礼服的开衩会一直敞到胯：`look` 里写 `"shorts": true`，里面那条同色的短裤就画出来（她一直盖着的地方文件里没有皮肤，不画短裤，那里就空一截）。画完看一遍开衩那边和背后。
 - 放不了片子的屏幕用的小动图（`film/loop/`，三种风格各一张）：换了 `silk-ballet`、`party-rumba` 这两部，跑一遍 `python3 loop.py`（club 那张是拿删掉的 `club-wave` 做的，要重做得换一部转圈的）。
 - 加一部：`films.json` 加一项，`src/party/dj/film/films.ts` 的 `FILMS` 加一行。衣服用页面已有的（`outfit`：party、club、cloud……）不用落布，写了 `gown` 的才落。

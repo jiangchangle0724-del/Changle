@@ -1836,6 +1836,8 @@ export type DjView = {
   dancer?: boolean;
   /** when somebody last called her over (the room's clock), and how many times she's been asked to change (none from a rooms server before Jan 1) */
   closer?: number;
+  /** whether she can, on the big screen that's playing: no phone offers it where she can't */
+  walks?: boolean;
   wear?: number;
   /** 歌单空了自动续歌 (the host's switch; none from a rooms server before Dec 2: on) */
   autoNext?: boolean;

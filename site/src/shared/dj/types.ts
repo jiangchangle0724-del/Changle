@@ -699,6 +699,8 @@ export type DjCommand =
   | { x: "src"; source: Source }
   /** how the playing has gone since the last report */
   | { x: "stats"; stalls: number; resets: number; seconds: number }
+  /** (Jan 2) whether the dancer can come up to the glass on this screen (only her films as video have it): till it says so no phone offers it */
+  | { x: "walks"; can: boolean }
   /** where the speaker's bars fall: bar `bar` starts at server time `at`, at `bpm` */
   | { x: "grid"; at: number; bar: number; bpm: number }
   /** the styles its two decks are sounding now (and on a night of the host's songs, which songs) */
@@ -820,6 +822,8 @@ export type RoomState = {
   dancer: boolean;
   /** when somebody last called her over, and last had her change; how many times she has tonight */
   closerAt: number;
+  /** (Jan 2) the big screen has said that she can */
+  walks: boolean;
   wearAt: number;
   wear: number;
   /** the sound board (shared/dj/sfx.ts, Steve on Nov 13): when each phone last played one, and the
