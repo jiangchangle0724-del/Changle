@@ -52,7 +52,7 @@ jobs:
           echo "only=$(python3 -c "import json; print(json.load(open('draw.json')).get('only', ''))")" >> "$GITHUB_OUTPUT"
       - run: npm ci
         working-directory: site
-      - run: pip install -q numpy==2.5.3 pillow opencv-python-headless OpenEXR playwright==1.63.0 && python3 -m playwright install --with-deps chromium
+      - run: pip install -q numpy==2.5.3 scipy pillow opencv-python-headless OpenEXR playwright==1.63.0 && python3 -m playwright install --with-deps chromium
       - name: She dances them
         run: |
           (cd ../../.. && npx vite --port 5173 --host 127.0.0.1 --strictPort > /tmp/vite.log 2>&1 &)
