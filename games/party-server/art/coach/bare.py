@@ -170,7 +170,7 @@ def pieces(sex, covers, glove, sock=0.0, feet=False):
     rim = np.zeros(H.N, bool)
     rim[np.intersect1d(body[up], body[~up])] = True
     lap = up & rim[body].any(1)
-    see = ~far[body].all(1) & (~up | lap) & (w[body][:, :, 1].mean(1) < F.NECK_AT[1] + 0.08) & (feet or w[body][:, :, 1].min(1) > 0.045)
+    see = ~far[body].all(1) & (~up | lap) & (w[body][:, :, 1].mean(1) < F.NECK_AT[1] + 0.08) & (feet or w[body][:, :, 1].min(1) > -0.012)
     hand = H.W[:, [i for i, b in enumerate(H.BN) if b.startswith(("wrist", "meta", "finger"))]].sum(1)
     if glove:
         see &= ~((hand[body].mean(1) > 0.5) & (w[body][:, :, 0].mean(1) > 0))

@@ -219,13 +219,13 @@ OUTFITS = {
     # and the same without it, for the secondary school's two sets: a boy, a girl
     "school-b": ("boy", H.crop, [], lambda: track("boy", False), S.TRAINER + [SOCK]),
     "senior-g": ("girl", H.bob, [], lambda: track("girl", False), S.TRAINER + [SOCK]),
-    "pop-g": ("girl", H.twintails, [], lambda: C.tee(0.945, 0.105, 0.006, 0.0, True)[0] + C.skirt(0.665, 0.250, 24) + C.high_socks(), S.TRAINER),
+    "pop-g": ("girl", H.twintails, [], lambda: C.tee(0.945, 0.105, 0.006, 0.0, True)[0] + C.skirt(0.665, 0.250, 24) + C.high_socks(), S.TRAINER + [INSTEP]),
     "jeans-g": ("girl", H.bob, [T.bow], lambda: C.tee(0.938, 0.115, 0.009, 0.0)[0] + C.jeans(True), S.TRAINER + [SOCK]),
     "dress-g": ("girl", H.long, [T.blossom], lambda: C.bodice()[0] + C.skirt(0.560, 0.285, tiers=3, y0=F.HIP_Y + 0.085), S.SLIPPER + [BARE]),
     "summer-g": ("girl", H.ponytail, [T.headband], lambda: C.crop_top()[0] + C.shorts() + C.lei(), S.TRAINER + [SOCK]),
     "kimono-g": ("girl", H.buns, [T.blossom], lambda: C.kimono()[0] + C.skirt(0.615, 0.245, 26, 0.0060) + C.high_socks(0.500, 0.0490), S.SLIPPER + [INSTEP]),
-    "disco-g": ("girl", H.long, [T.stars], lambda: C.shirt(False, True)[0] + C.undershirt(0.056) + C.slacks(True), S.boot(0.06, 0.004)),
-    "tang-g": ("girl", H.buns, [], lambda: C.tang(0.905)[0] + C.skirt(0.620, 0.240, 20) + C.high_socks(0.470, 0.0510), S.SLIPPER + [INSTEP]),
+    "disco-g": ("girl", H.long, [T.stars], lambda: C.shirt(False, True)[0] + C.undershirt(0.056) + C.slacks(True), S.boot(0.06, slim=True)),
+    "tang-g": ("girl", H.buns, [], lambda: C.tang(0.934)[0] + C.skirt(0.620, 0.240, 20) + C.high_socks(0.470, 0.0510), S.SLIPPER + [INSTEP]),
     "goat-g": ("girl", H.bob, [T.goat], lambda: C.hoodie()[0] + [C.scarf(lambda P: C.trunk(P, 0.018), True)] + C.skirt(0.660, 0.250, 24, y0=F.HIP_Y + 0.030, under=0.873) + C.high_socks(0.380, 0.0560), S.boot(0.075, 0.0)),
     "suit-b": ("boy", H.slick, [T.shades], lambda: C.blazer()[0] + C.shirt_front(tie="bow") + C.slacks(), S.DERBY + [SOCK]),
     "fedora-b": ("boy", H.crop, [T.fedora, T.shades], lambda: C.blazer(shawl=False)[0] + C.shirt_front(True) + C.slacks(), S.DERBY + [SOCK]),
@@ -236,7 +236,7 @@ OUTFITS = {
     "waiter-b": ("boy", H.slick, [], lambda: (lambda sh: sh[0] + [C.bow_tie((0, 1.372, 0.080))] + C.apron(sh[1]) + C.slacks())(C.shirt(False, True, shut=True)), S.DERBY + [SOCK]),
     # 花鼓灯's drummer: a plain jacket, a red sash and headband, loose trousers, cloth shoes
     "drum-b": ("boy", H.crop, [T.headband], lambda: (lambda t: t[0] + C.sash(t[1], out=0.006) + C.joggers())(C.tang(0.800, tails=True)), S.SLIPPER + [INSTEP]),
-    "wealth-b": ("boy", H.crop, [T.wealth], lambda: (lambda t: t[0] + C.sash(t[1]) + C.slacks())(C.tang(robe=True)), S.boot(0.06, 0.0)),
+    "wealth-b": ("boy", H.crop, [T.wealth], lambda: (lambda t: t[0] + C.sash(t[1]) + C.slacks())(C.tang(robe=True)), S.boot(0.06, slim=True)),
 }
 
 

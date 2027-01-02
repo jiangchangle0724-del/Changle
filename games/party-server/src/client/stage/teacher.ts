@@ -187,7 +187,7 @@ if (uStripe.w > 0.5) {
   float side = (stuff == 3 || stuff == 7) && sleeve ? smoothstep(0.25, 0.45, vRestN.y) : (stuff == 3 || stuff == 7 || stuff == 8) && leg ? smoothstep(0.30, 0.55, vRestN.x * sign(vRest.x)) : 0.0;
   if (side > 0.0) {
     float z = vRest.z + 0.004;
-    float k = uStripe.w > 2.5 ? max(band(z, 0.0058), band(abs(z) - 0.0170, 0.0058)) : uStripe.w > 1.5 ? band(abs(z) - 0.0100, 0.0062) : band(z, 0.0100);
+    float k = uStripe.w > 2.5 ? max(band(z - 0.0060, 0.0098), band(z + 0.0150, 0.0036)) : uStripe.w > 1.5 ? band(abs(z) - 0.0100, 0.0062) : band(z, 0.0100);
     base = mix(base, uStripe.rgb, side * k);
   }
 }

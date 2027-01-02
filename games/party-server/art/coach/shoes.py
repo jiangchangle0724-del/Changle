@@ -281,8 +281,8 @@ _T = [(0, (-6, 93, -69.5), 0, 0), (1, (1.5, 92, -67.5), 0, 0), (2, (13, 88, -60)
 _lasts = {}
 
 
-def shin_(western, top):
-    """a boot's shaft: its middle, and how wide and deep it is at a height over the ankle (mm)"""
+def shin_(western, top, ease=8.0):
+    """a boot's shaft: its middle, and how wide and deep it is at a height over the ankle (mm). ease: how much room there is in it"""
     if western:
         # (round trousers tucked into it)
         return lambda y: [np.interp(y, [-20, 0, 30, 60, 100, 140, 180], q) for q in ((-4, -4, -3, -3.5, -4.5, -5.2, -6), (-4, -8, -16, -23, -30, -34.5, -37), (37, 38, 39, 41, 46, 52, 58), (56, 52, 49, 47, 51, 56, 62))]
@@ -291,7 +291,7 @@ def shin_(western, top):
     def at(y):
         x, z, a, b = [np.interp(y, [14, 30, 48, 66, 84], q[:, i]) for i in range(4)]
         k = ramp(14, top, y)
-        return x, z, a + 8.0 + 2.0 * k, b + 8.0 + 2.5 * k
+        return x, z, a + ease + 0.25 * ease * k, b + ease + 0.3 * ease * k
 
     return at
 
@@ -327,6 +327,7 @@ def last(kind):
             oxford=lambda: Last(_O, lambda z: 12.5 + spring(z), 0.98, 4.0, 2.4, (0.96, 0.90), 3.0),
             slipper=lambda: Last(_S, lambda z: 10.5 + spring(z), 1.0, 0.0, 1.5, (0.94, 0.86), 3.0),
             boot=lambda: Last(_over(shin_(False, 75)), lambda z: 13.0 + spring(z), 1.0, 2.0, 2.0, (0.95, 0.90), 3.0),
+            slim=lambda: Last(_over(shin_(False, 75, 2.5)), lambda z: 13.0 + spring(z), 1.0, 2.0, 2.0, (0.95, 0.90), 3.0),
             western=lambda: Last(_over(shin_(True, 170)), lambda z: 13.0 + spring(z), 0.98, 13.0, 2.0, (0.95, 0.95), 3.0),
         )[kind]()
     return _lasts[k]
@@ -618,16 +619,17 @@ SLIPPER = [("upper", "shoe", s_upper, lambda: last("slipper").solid()), ("bindin
 
 
 # ---------- a boot: a foot, and a shaft up the shin that goes down inside it
-def boot(tall=0.155, point=0.012):
+def boot(tall=0.155, point=0.012, slim=False):
+    """slim: with trousers over it"""
     western = tall > 0.1
-    kind = "western" if western else "boot"
+    kind = "western" if western else "slim" if slim else "boot"
     top = tall * 1000
 
     shins = {}
 
     def axis(y):
         if F.WHO not in shins:
-            shins[F.WHO] = shin_(western, top)
+            shins[F.WHO] = shin_(western, top, 2.5 if slim else 8.0)
         return shins[F.WHO](y)
 
     def lip(th):

@@ -405,6 +405,11 @@ def build(name, pieces, extra, skin=None, bare=None):
         if boots and p["slot"] in ("pants", "sock", "sock2"):
             deep = np.min([q["hides"](p["v"]) for q in boots], axis=0) < 0
             p["t"] = p["t"][~deep[p["t"]].all(1)]
+    # (nor is a sock any way up inside a trouser leg)
+    low = min([q["v"][:, 1].min() for q in parts if q["name"] == "pants"], default=1.0)
+    for p in parts:
+        if p["name"] == "sock" and low < 0.30:
+            p["t"] = p["t"][~(p["v"][p["t"]][:, :, 1] > low + 0.035).all(1)]
     light(parts, skin)
     # (what's sewn on or worn over the rest is drawn first: what it hides is then not drawn at all)
     parts.sort(key=lambda q: not q.get("over"))

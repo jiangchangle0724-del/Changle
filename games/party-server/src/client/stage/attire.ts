@@ -33,7 +33,7 @@ export interface Attire {
   liner?: readonly [much: number, wing: number];
   blush?: readonly [color: string, much: number];
   freckles?: number;
-  /** a stripe down the sleeves and the legs (its colour; how many lines: 1 to 3) */
+  /** a stripe down the sleeves and the legs (its colour; which lines: 1 one, 2 two, 3 a wide one and a thin one) */
   stripe?: string;
   lines?: 1 | 2 | 3;
   /** what's on the chest: where (m up), how wide */
