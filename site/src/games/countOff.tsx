@@ -93,10 +93,14 @@ export function CountOff({ people, face, line, way, me, draws, onHere, onOops, o
   let under: ReactNode = null;
   if (way === "phone" && mine >= 0) {
     ask = zh ? <>你是 {mine + 1} 号</> : <>You are number {mine + 1}</>;
-    under = mine === line.length - 1 ? (zh ? "让你右手边的人按一下手机" : "Now whoever is on your right") : last && (zh ? <>到 {named(last)} 右手边的人了</> : <>Now whoever is on {named(last)}&rsquo;s right</>);
-  } else if (!last) ask = draws ? (zh ? "谁先抽第一张？" : "Who draws first?") : zh ? "谁先来？" : "Who goes first?";
-  else {
-    ask = last.id === me ? (zh ? "谁坐在你右手边？" : "Who is on your right?") : zh ? <>谁坐在 {named(last)} 右手边？</> : <>Who is on {named(last)}&rsquo;s right?</>;
+    under = mine === line.length - 1 ? (zh ? "让你右手边的人按一下手机" : "Now whoever is on your right") : last && (zh ? <>到 {named(last)} 右手边的人了</> : <>Now whoever is on <span>{named(last)}&rsquo;s</span> right</>);
+  } else if (!last) {
+    ask = draws ? (zh ? "谁先抽第一张？" : "Who draws first?") : zh ? "谁先来？" : "Who goes first?";
+    if (way === "one") under = zh ? "点一下 TA，然后往右一个一个来" : "Tap them, then go to the right, one by one";
+    else if (way === "host") under = zh ? "谁先按都行，或者你点一个人" : "Anyone can press first, or you tap somebody";
+    else under = zh ? "谁先按都行，然后往右一个一个来" : "Anyone can start. Then to the right, one by one";
+  } else {
+    ask = last.id === me ? (zh ? "谁坐在你右手边？" : "Who is on your right?") : zh ? <>谁坐在 {named(last)} 右手边？</> : <>Who is on <span>{named(last)}&rsquo;s</span> right?</>;
     if (way === "host") under = zh ? "让 TA 按自己的手机，或者你替 TA 点" : "They press their own phone, or you tap them";
     else if (way === "one") under = zh ? "一个一个点，或者手机往右传，自己点自己" : "Tap them one by one, or pass the phone to the right";
     else if (way !== "phone") under = zh ? "看手机，是你就按" : "Look at your phone. If it's you, press";

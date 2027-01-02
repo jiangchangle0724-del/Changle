@@ -113,6 +113,11 @@
   text-wrap: balance;
   overflow-wrap: anywhere;
 }
+/* (a name goes to the next line whole, its 's with it) */
+.rgq-ask :is(p, small) > :is(b, span) {
+  display: inline-block;
+  max-width: 100%;
+}
 .rgq-ask small {
   color: var(--haze);
   font-size: var(--text-sm);

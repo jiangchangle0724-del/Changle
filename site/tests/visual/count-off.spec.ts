@@ -63,6 +63,25 @@ test('on everybody else’s phone there is one thing to press, and it says besid
   expect(room.asked).toContainEqual({ a: 'oops' });
 });
 
+test('it comes up over whatever else is open on a phone, and that is still there afterwards', async ({ page }) => {
+  const room = await table(page, CODE);
+  room.does(ME, { a: 'makeHost', pid: 'p1' });
+  await page.goto(`/t/${CODE}`);
+  await page.locator('.rt-seat[data-seat="p2"]').waitFor();
+  await page.locator('.table-btn').tap();
+  await expect(page.locator('.ts-count')).toHaveCount(0);
+  const sheet = page.locator('.sheet-title', { hasText: `这桌 ${CODE}` });
+  await expect(sheet).toBeVisible();
+  room.does('p1', { a: 'line' });
+  const mine = layer(page).getByRole('button', { name: '是我' });
+  await expect(mine).toBeVisible();
+  const box = (await mine.boundingBox())!;
+  expect(await mine.evaluate((e, at) => e.contains(document.elementFromPoint(at[0], at[1])), [box.x + box.width / 2, box.y + box.height / 2])).toBe(true);
+  room.does('p1', { a: 'line', on: false });
+  await expect(layer(page)).toHaveCount(0);
+  await expect(sheet).toBeVisible();
+});
+
 test('somebody who came after that is asked one thing, whom they sit beside', async ({ page }) => {
   const room = await table(page, CODE);
   room.does(ME, { a: 'makeHost', pid: 'p1' });

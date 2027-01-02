@@ -5,13 +5,16 @@
  * `line`, `placed`), so it is done once an evening. Whoever comes after that is asked one thing, whom they sit beside.
  * The server goes back to what was on when nobody has pressed for a good while.
  */
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { seatColor } from "../../account/Avatar";
 import { CountOff, LateSeat, type FaceOf, type Sitting } from "../../games/countOff";
 import { saySeated, useCountSound } from "../../games/countVoice";
 import { useBackCloses } from "../../router";
 import type { SeatView } from "../../shared/protocol";
 import { useStore } from "../../store";
+import { useScreenAnchor } from "../../ui/screenAnchor";
+import { lockScroll } from "../../ui/scrollLock";
 import { usePlayers, useWatching } from "../players";
 import { useRoom, useRoomEvent } from "../RoomContext";
 import { Sitter } from "./Sitter";
@@ -29,6 +32,44 @@ function usePeople() {
     };
     return { people, face };
   }, [players]);
+}
+
+/**
+ * Over everything on this phone, a sheet somebody has open too (the host counts off, and half the table is reading rules or
+ * trying on hats): while it is up every finger and the keyboard are its own, and after it all that is as it was.
+ */
+function Over({ label, onEsc, children }: { label: string; onEsc?: () => void; children: ReactNode }) {
+  const layer = useRef<HTMLDialogElement>(null);
+  useScreenAnchor(layer, true);
+  useEffect(() => {
+    const node = layer.current!;
+    const from = document.activeElement as HTMLElement | null;
+    const unlock = lockScroll();
+    node.showModal();
+    // (not its first button: Safari draws a line round that)
+    node.focus({ preventScroll: true });
+    return () => {
+      node.close();
+      unlock();
+      if (from?.isConnected) from.focus({ preventScroll: true });
+    };
+  }, []);
+  return createPortal(
+    <dialog
+      ref={layer}
+      className="count-layer"
+      tabIndex={-1}
+      aria-modal="true"
+      aria-label={label}
+      onCancel={(e) => {
+        e.preventDefault();
+        onEsc?.();
+      }}
+    >
+      {children}
+    </dialog>,
+    document.body,
+  );
 }
 
 /** Somebody has just sat down, and sees the table before it asks them anything. */
@@ -57,7 +98,7 @@ export default function Count() {
 
   if (line)
     return (
-      <div className="count-layer" role="dialog" aria-modal="true" aria-label={lang === "zh" ? "报数排座位" : "Counting off"}>
+      <Over key="count" label={lang === "zh" ? "报数排座位" : "Counting off"} onEsc={isHost ? stop : undefined}>
         <CountOff
           people={people}
           face={face}
@@ -69,13 +110,13 @@ export default function Count() {
           onStop={stop}
           onEnough={() => act({ a: "seated" })}
         />
-      </div>
+      </Over>
     );
   if (late && asks)
     return (
-      <div className="count-layer" role="dialog" aria-modal="true" aria-label={lang === "zh" ? "你坐在哪" : "Your seat"}>
+      <Over key="late" label={lang === "zh" ? "你坐在哪" : "Your seat"}>
         <LateSeat people={people.filter((p) => p.id !== me && !room!.late!.includes(p.id))} face={face} onPick={(of) => act({ a: "beside", of })} onSkip={() => act({ a: "beside" })} />
-      </div>
+      </Over>
     );
   return null;
 }

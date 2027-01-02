@@ -158,6 +158,9 @@ export function NetTruth({ v: view, onLeave }: { v: TruthView; onLeave: () => vo
   }, [over]);
   // (once they know how to spin, a word about the seats; whoever sits down after that is asked on their own phone, table/Count.tsx)
   const askSeats = mayArrange && !arranging && !placed && !room?.late?.length && landings > 0 && landings < 5;
+  /** more than a few of them: each says where they are, on their own phone (one of them can still be held, and put somewhere else) */
+  const counts = seats.length > COUNTS;
+  const seatThem = () => (counts ? act({ a: "line" }) : setArranging(true));
   /** the others hear that the seats are right now */
   const [seatsSaid, setSeatsSaid] = useState(false);
   const placedWas = useRef(placed);
@@ -789,10 +792,9 @@ export function NetTruth({ v: view, onLeave }: { v: TruthView; onLeave: () => vo
           ) : nudged ? (
             zh ? "再用力一点" : "A little harder"
           ) : askSeats ? (
-            // (more than a few of them: each says where they are on their own phone, 报数)
-            <button type="button" className="td-hotter td-ask-seats" onClick={() => (seats.length > COUNTS ? act({ a: "line" }) : setArranging(true))}>
+            <button type="button" className="td-hotter td-ask-seats" onClick={seatThem}>
               <Armchair aria-hidden="true" />
-              {seats.length > COUNTS ? (zh ? "报数，让小人坐到真实的位置" : "Count off, so everyone sits as they really do") : zh ? "让小人坐到真实的位置" : "Put everyone in their real seat"}
+              {counts ? (zh ? "报数，让小人坐到真实的位置" : "Count off for your real seats") : zh ? "让小人坐到真实的位置" : "Put everyone in their real seat"}
             </button>
           ) : seatsSaid ? (
             zh ? "座位对上了，瓶子真的指着那个人" : "Real seats: the bottle now points at the real person"
@@ -807,7 +809,7 @@ export function NetTruth({ v: view, onLeave }: { v: TruthView; onLeave: () => vo
         ) : (
           !board && (
             <TruthSetup
-              away={v.phase !== "spin" || table.spinning || !!show}
+              away={v.phase !== "spin" || table.spinning || !!show || !!room?.line}
               says={[zh ? `${seats.length} 个人` : `${seats.length} people`, amongThem(feast, lang) ?? worldSays(lang), waiting > 0 ? (zh ? `加了 ${waiting} 题` : `${waiting} ${waiting === 1 ? "card" : "cards"} added`) : feast ? worldSays(lang) : !!v.slips && (zh ? "能自己加题" : "add cards")]}
             >
               <div className="set-list">
@@ -816,7 +818,12 @@ export function NetTruth({ v: view, onLeave }: { v: TruthView; onLeave: () => vo
                 {v.limits && <More icon={<ShieldCheck aria-hidden="true" />} label={zh ? "我的底线" : "My limits"} note={zh ? "不想碰的，轮到你就跳过" : "You never get the cards you turn off"} count={mine.length} onOpen={() => setLimitsOpen(true)} />}
                 {v.limits && <More icon={<Trophy aria-hidden="true" />} label={zh ? "这局小结" : "This game so far"} note={zh ? "谁被转到最多，谁认罚最多" : "Who got picked the most, who took the most penalties"} onOpen={() => setRecapOpen(true)} />}
                 {mayArrange && (
-                  <More icon={<Armchair aria-hidden="true" />} label={zh ? "排座位" : "Real seats"} note={zh ? "照真实的位置坐，瓶子就真的指着人" : "Put everyone where they really sit. Then the bottle points at them"} onOpen={() => setArranging(true)} />
+                  <More
+                    icon={<Armchair aria-hidden="true" />}
+                    label={counts ? (zh ? "报数排座位" : "Count off for seats") : zh ? "排座位" : "Real seats"}
+                    note={counts ? (zh ? "每人按一下手机，瓶子就真的指着人" : "Everyone taps once. Then the bottle points at the real person") : zh ? "照真实的位置坐，瓶子就真的指着人" : "Put everyone where they really sit. Then the bottle points at them"}
+                    onOpen={seatThem}
+                  />
                 )}
               </div>
             </TruthSetup>
