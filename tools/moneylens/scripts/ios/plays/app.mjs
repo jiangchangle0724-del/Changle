@@ -10,6 +10,7 @@
  *
  * It comes last when several are played: what is opened after it stays in there.
  */
+import { goRound, pressThere } from "../round.mjs";
 import { begin, signIn } from "../vault.mjs";
 
 export default async (h) => {
@@ -38,6 +39,18 @@ export default async (h) => {
   // (the app is opened afresh after it, when nothing is in hand: PullSync.tsx)
   await h.wait(2500);
   h.check(await h.seen(".spend-pick", 30000), "and the home is there again");
+  await still();
+
+  // ---- the look round, asked for from 更多: the page scrolls in a box here, and not as it does in Safari
+  h.check(!(await h.js("!!document.querySelector('.tour')")), "nobody is shown round a second time");
+  await h.tap(".nav-more");
+  await h.seen(".sheet", 15000);
+  await h.wait(1500);
+  await h.js("([...document.querySelectorAll('.sheet .nav-item')].find((one) => one.textContent.startsWith('怎么用')).click(), 1)");
+  await goRound(h, "round");
+  await pressThere(h);
+  await h.tap(".nav-home");
+  await at("home", 20000);
   await still();
 
   // the place it is at, pressed again

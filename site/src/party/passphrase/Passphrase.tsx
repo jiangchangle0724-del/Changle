@@ -22,7 +22,7 @@ import { Board, Killer, useArt } from "./Board";
 import { HoldKey } from "./HoldKey";
 import { KeyCode } from "./KeyCode";
 import { keyLink } from "./keycode";
-import { Clue, Clues, Count, Op, Past, Score, ShareTable, SureButton } from "./Parts";
+import { Clue, Clues, Count, GoButton, Op, Past, Score, ShareTable, SureButton } from "./Parts";
 import { doubtSays, rulesText, teamName, troubleSays, whySays, wonSays } from "./say";
 import { Night } from "./Scene";
 import { lookFor, useSeenFirst, useShow, type Scene } from "./useShow";
@@ -358,9 +358,11 @@ function PassphraseGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
         </button>
       )}
       {!asking && !open && (covering && (phase === "cover" || picked !== null) ? (
-        <button type="button" className="btn btn-primary btn-lg psp-go" disabled={picked === null} onClick={() => picked !== null && coverIt(picked)}>
-          {picked === null ? (zh ? "点一扇蓝队的" : "Tap a blue one") : phase === "cover" ? (zh ? `放走「${table.words[picked]}」` : `Let "${table.words[picked]}" go`) : zh ? `接走「${table.words[picked]}」` : `Get "${table.words[picked]}" out`}
-        </button>
+        <GoButton
+          disabled={picked === null}
+          onClick={() => picked !== null && coverIt(picked)}
+          says={picked === null ? (zh ? "点一扇蓝队的" : "Tap a blue one") : phase === "cover" ? (zh ? `放走「${table.words[picked]}」` : `Let "${table.words[picked]}" go`) : zh ? `接走「${table.words[picked]}」` : `Get "${table.words[picked]}" out`}
+        />
       ) : (
         <button
           type="button"
@@ -397,9 +399,11 @@ function PassphraseGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
       >
         {zh ? "就这些" : "That'll do"}
       </button>
-      <button type="button" className="btn btn-primary btn-lg psp-go" disabled={picked === null || !!knocking} onClick={() => picked !== null && flipIt(picked)}>
-        {knocking ? (zh ? "咚咚咚…" : "Knock, knock…") : picked === null ? (zh ? "点一扇窗" : "Tap a window") : zh ? `敲「${table.words[picked]}」` : `Knock on "${table.words[picked]}"`}
-      </button>
+      <GoButton
+        disabled={picked === null || !!knocking}
+        onClick={() => picked !== null && flipIt(picked)}
+        says={knocking ? (zh ? "咚咚咚…" : "Knock, knock…") : picked === null ? (zh ? "点一扇窗" : "Tap a window") : zh ? `敲「${table.words[picked]}」` : `Knock on "${table.words[picked]}"`}
+      />
     </>
   );
   const tappable = !looking && ((phase === "pick" && !knocking) || (!!covering && !open && !asking));

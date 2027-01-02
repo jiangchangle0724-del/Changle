@@ -1,0 +1,50 @@
+/* 接头暗号 for one (Solo.tsx): what it has besides the building and the lines under it. */
+
+/* before it begins the building is dark, and what it is stands over it until somebody starts */
+.psp-title[data-stays] {
+  animation: none;
+  rotate: -2deg;
+}
+.psp-title[data-stays] strong > i {
+  animation: none;
+}
+
+/* ------------------------------------------------------------------ how it went */
+.psp-case-op {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0 var(--space-3);
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.psp-case-op > .psp-op {
+  color: var(--psp);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+.psp-case > h2 {
+  color: var(--psp);
+  font-size: var(--text-2xl);
+}
+.psp-talk > .psp-case-note {
+  padding: 2px 14px 3px;
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--psp) 24%, var(--color-bg));
+  font-size: var(--text-sm);
+  font-weight: 800;
+}
+.psp-case > .psp-buttons {
+  margin-top: var(--space-2);
+}
+
+/* the rules for a table of friends, for whoever wants them too */
+.psp-more > summary {
+  min-height: var(--tap);
+  padding-block: var(--space-3);
+  color: var(--color-text-2);
+  font-weight: 700;
+  cursor: pointer;
+}

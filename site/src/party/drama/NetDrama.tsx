@@ -6,6 +6,7 @@ import { haptic, sfx } from "../../lib/sfx";
 import { track } from "../../lib/track";
 import { NetFrame } from "../../online/NetFrame";
 import { SeatFace } from "../../online/People";
+import { useMay } from "../../online/may";
 import { useCue, useReached, useRoom } from "../../online/RoomContext";
 import { GameExitSheet } from "../../online/TableSheet";
 import { Waiting } from "../../online/games/common";
@@ -48,6 +49,7 @@ import { useNgShow } from "./ngSound";
 
 export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) {
   const { room, me, isHost, g, act, nameOf, now } = useRoom();
+  const may = useMay();
   const { lang, sound, family } = useStore();
   const zh = lang === "zh";
   const seats = room?.seats ?? [];
@@ -395,7 +397,7 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
               <Backdrop {...stageOf(v)} live look={lookOf(staging, 0, v.cast.length)} />
             </div>
             <NgPlay v={v} a={ng} me={me} host={isHost} face={face} actorOf={actorOf} now={now} send={g} settle={settle} />
-            <Dock>{ng.stage === "run" && ng.judges.includes(me) && target ? <TossRow to={target} held={held} onToss={(kind, to) => { setHeld(kind); toss(kind, to); }} /> : <NgDock v={v} a={ng} me={me} host={isHost} send={g} settle={settle} />}</Dock>
+            <Dock>{ng.stage === "run" && ng.judges.includes(me) && target ? <TossRow shh={may.quiet} to={target} held={held} onToss={(kind, to) => { setHeld(kind); toss(kind, to); }} /> : <NgDock v={v} a={ng} me={me} host={isHost} send={g} settle={settle} />}</Dock>
           </>
         )}
 
@@ -421,7 +423,7 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
             ) : (
               <CueCard v={v} c={cue} actors={actors} me={me} now={now} culprit={!!v.me?.culprit} mood={asked} hold={hold} />
             )}
-            {house && <SayStrip onSay={say} />}
+            {house && <SayStrip onSay={say} shh={!may.say} />}
             {house && v.mode === "show" && <FromTheHouse v={v} actors={on} me={me} aim={target?.pid} now={now} onCall={(c) => g("call", c)} onLock={(guess) => g("lock", { guess })} />}
             {acting && (
               <div className="dm-act-notes">
@@ -457,6 +459,7 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
                 </>
               ) : house && target ? (
                 <TossRow
+                  shh={may.quiet}
                   to={target}
                   held={held}
                   onToss={(kind, to) => {
@@ -555,8 +558,8 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
         {v.phase === "reveal" && v.result && !v.own?.writing && (
           <>
             <Reveal v={v} actors={actors} me={me} face={face} nameOf={nameOf} paper={<Press key={v.round} v={v} actors={actors} nameOf={nameOf} sound={sound && !screen} voice={sound && !screen && isHost && v.voice !== false} onOpen={openPage} />}>
-              {player && !acting && on.length > 0 && isHost && <TossPad v={v} actors={on} onToss={toss} onSay={say} />}
-              {player && !acting && on.length > 0 && !isHost && <SayStrip onSay={say} />}
+              {player && !acting && on.length > 0 && isHost && <TossPad v={v} actors={on} onToss={toss} onSay={say} shh={{ toss: may.quiet, say: !may.say }} />}
+              {player && !acting && on.length > 0 && !isHost && <SayStrip onSay={say} shh={!may.say} />}
               {v.classic && <FamousRow c={v.classic} again />}
               {v.round < v.total && v.own && ideas(true)}
               {v.round < v.total && whosOn}
@@ -572,7 +575,7 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
                   onClick={settle(() => (v.own && !ai.shut && v.round < v.total ? void ai.write() : g("next", { tv: screen })))}
                 />
               ) : player && !acting && target ? (
-                <TossRow to={target} held={held} onToss={(kind, to) => { setHeld(kind); toss(kind, to); }} />
+                <TossRow shh={may.quiet} to={target} held={held} onToss={(kind, to) => { setHeld(kind); toss(kind, to); }} />
               ) : (
                 <Waiting>{zh ? "等主人拉开下一幕" : "Waiting for the host"}</Waiting>
               )}

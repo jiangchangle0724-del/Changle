@@ -11,7 +11,7 @@ import { amountText, dollars, finalGoods, goodsOf, lineAmount, piecesOf } from "
 import { ordersNotice, SUBJECT_MAX } from "../src/engine/notice";
 import { readOffer } from "../src/engine/offer";
 import { quoteOf, sameQuote, buyerMayChange, deliveryFee, isOpen, leftOf, orderFound, ORDERS_PER_PHONE, takeOrder, without, type Taken } from "../src/engine/order";
-import { phoneDigits, phoneKey, tailOf } from "../src/engine/phone";
+import { dialled, phoneDigits, phoneKey, phoneText, tailOf, typedTail } from "../src/engine/phone";
 import { readShop } from "../src/engine/shop";
 import { dueOf, grossOf, summarize } from "../src/engine/summary";
 import { cleanLine, cleanLines } from "../src/engine/text";
@@ -138,7 +138,16 @@ describe("codes, phone numbers, text and time", () => {
   it("reads a phone number however it was typed", () => {
     expect(phoneDigits("(604) 555-0134")).toBe("6045550134");
     expect(phoneDigits("+1 604 555 0134")).toBe("16045550134");
-    expect(phoneDigits("138 0013 8000")).toBe("13800138000"); // a number from China
+    // a number from China is kept with its country, however it's typed: as it's written there, all in one, with a 00 or a +
+    for (const china of ["138 0013 8000", "13800138000", "138-0013-8000", "+86 138 0013 8000", "008613800138000", "+13800138000"]) expect(phoneDigits(china), china).toBe("8613800138000");
+    expect([phoneText("8613800138000"), dialled("8613800138000")]).toEqual(["+86 138-0013-8000", "+8613800138000"]);
+    // (and one kept before its country was)
+    expect([phoneText("13800138000"), dialled("13800138000")]).toEqual(["+86 138-0013-8000", "+8613800138000"]);
+    // one of ours with a 1 before it isn't: by its area code, or by how it's written
+    expect(["1 778 555 0199", "17785550199", "+1 360 555 0100", "1-360-555-0100", "177 8555 0199"].map(phoneDigits)).toEqual(["17785550199", "17785550199", "3605550100", "3605550100", "8617785550199"]);
+    expect([phoneText("17785550199"), dialled("17785550199"), dialled("6045550134"), phoneText("85291234567")]).toEqual(["+1 778-555-0199", "+17785550199", "+16045550134", "+85291234567"]);
+    // what's pressed once somebody answers is no part of it
+    for (const inside of ["604-555-0134 ext 12", "604-555-0134 x12", "(604) 555-0134 分机 8", "604-555-0134转12", "604 555 0134 #4", "604-555-0134, 12"]) expect([phoneDigits(inside), typedTail(inside)], inside).toEqual(["6045550134", "0134"]);
     expect(phoneDigits("555-0134")).toBeNull();
     expect(phoneDigits("1".repeat(16))).toBeNull();
     expect(phoneDigits(6045550134)).toBeNull();

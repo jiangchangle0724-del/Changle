@@ -396,7 +396,7 @@ function Sheetful({ page, was, tail, asked, onAgain }: { page: BookPage; was: Bo
           </Step>
           {shop.demo && !was && (
             <p class="demo-note" role="note">
-              {t("demoCheckout")}
+              {t("demoCheckout")}{" "}
               {whoOpen && (
                 <button
                   type="button"
