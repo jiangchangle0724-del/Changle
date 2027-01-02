@@ -22,6 +22,8 @@ import { Thanked } from "./Mails";
 import { FromTo } from "./parts";
 import { record } from "./syncing";
 import { say } from "./words";
+import { whoseSum } from "./worked";
+import { WorkedOut } from "./Worked";
 
 /** Take back a payment marked as made; the toast that says so can put it back. One that wasn't paid but taken to another ledger comes back from there (Carry.tsx). */
 export function useTakeBack(ledger: Ledger | undefined, lang: Lang) {
@@ -92,6 +94,8 @@ export function PaidSheet({ ledger, id, me, lang, mayChange, onClose }: { ledger
               {mayChange && <p className="split-note">{say(lang, "paidWrong")}</p>}
             </>
           )}
+          {/* what it was for, and how it was come by: where whoever it was for stands, with this in it */}
+          <WorkedOut key={`sum-${t.id}`} ledger={ledger} id={whoseSum(ledger, t)} me={me} lang={lang} on={{ step: t, of: [] }} folded={mayChange} />
         </div>
       )}
     </Sheet>

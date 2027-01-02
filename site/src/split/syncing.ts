@@ -361,6 +361,10 @@ function remember(id: string, file: string, blob: Blob) {
   pictures.set(`${id}/${file}`, Promise.resolve({ url: URL.createObjectURL(blob), type: blob.type }));
 }
 
+/** The keys of the 查看链接 open on this phone, for ledgers it isn't in: each shows the photos on its ledger's expenses, and is kept no longer than the page. */
+const shownBy = new Map<string, string>();
+export const showPhotosWith = (id: string, view: string) => void shownBy.set(id, view);
+
 /**
  * A ledger's photo, to show: fetched once with the key, then kept while the page is open. Null when
  * it can't be had (gone from the server, or no signal: asked for again next time).
@@ -369,9 +373,9 @@ export function photoOf(id: string, file: string): Promise<{ url: string; type: 
   const at = `${id}/${file}`;
   const there = pictures.get(at);
   if (there) return there;
-  const h = heldOf(id);
-  if (!h) return Promise.resolve(null);
-  const asked = fileNet.get(id, h.key, file).then((got) => (got.data ? { url: URL.createObjectURL(got.data), type: got.data.type } : null));
+  const key = heldOf(id)?.key ?? shownBy.get(id);
+  if (!key) return Promise.resolve(null);
+  const asked = fileNet.get(id, key, file).then((got) => (got.data ? { url: URL.createObjectURL(got.data), type: got.data.type } : null));
   pictures.set(at, asked);
   // (no answer: not remembered, so it is asked for again)
   void asked.then((got) => got === null && pictures.delete(at));
