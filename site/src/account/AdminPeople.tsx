@@ -25,8 +25,8 @@ export type Overview = {
   /** the mail the other apps sent through the rooms server today, by app (`own`: how many a day are its own; past that, borrowed); and all of the site's today, the codes too, of how many it may send */
   mails?: { app: string; n: number; own?: number }[];
   mailed?: { sent: number; most: number };
-  /** what waits for the owner: scenes sent in, cards players flagged, no lock on these pages yet, whether anyone can pay, and the kinds of trouble people's pages had this week (a server from before this has none) */
-  todo?: { scenes: number; cards: number; unlocked: boolean; pay: "none" | "test" | "live"; oops?: number };
+  /** what waits for the owner: scenes sent in, cards players flagged, no lock on these pages yet, whether anyone can pay, the kinds of trouble people's pages had this week, and at how many addresses somebody opened a copy of the site (a server from before these has none) */
+  todo?: { scenes: number; cards: number; unlocked: boolean; pay: "none" | "test" | "live"; oops?: number; copies?: number };
 };
 /** who the small sheet is about: a seat at a table with no account (the others have a card: AdminPerson.tsx), or an email to put back */
 type About = { kind: "seat"; code: string; s: Seat } | { kind: "revert"; p: Person; to: string };

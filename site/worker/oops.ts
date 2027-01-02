@@ -6,7 +6,9 @@
  */
 import type { Reply } from "./hub";
 
-const KINDS = ["error", "promise", "screen", "file", "freeze", "killed", "webgl"];
+const KINDS = ["error", "promise", "screen", "file", "freeze", "killed", "webgl", "copy"];
+/** what "copy" says, and nothing else: the address somebody opened a copy of the site at (src/lib/address.ts) */
+const HOST = /^(?=.{4,253}$)[a-z0-9-]+(\.[a-z0-9-]+)+$/;
 /** how long one is remembered, and how many kinds at most (the ones seen longest ago go first) */
 const DAYS = 60;
 const MOST = 200;
@@ -51,9 +53,9 @@ export function scrub(text: string, max: number): string {
 export const fileOf = (stack: string) =>
   (/([\w.-]+?)(?:-[\w-]{8})?\.(m?js|css)\b/.exec(stack.split("\n")[0] ?? "") ?? []).slice(1, 3).join(".");
 
-/** The same message from the same file is one problem; a page that stood still or was closed is one for each place. */
+/** The same message from the same file is one problem; a page that stood still or was closed is one for each place, a copy of the site one for each address. */
 function idOf(k: string, m: string, s: string, w: string) {
-  const sig = k === "freeze" || k === "killed" || k === "webgl" ? `${k}|${w}` : k === "file" ? k : `${k === "promise" ? "error" : k}|${m.replace(/\d+/g, "#").slice(0, 160)}|${fileOf(s)}`;
+  const sig = k === "freeze" || k === "killed" || k === "webgl" ? `${k}|${w}` : k === "file" ? k : k === "copy" ? `${k}|${m}` : `${k === "promise" ? "error" : k}|${m.replace(/\d+/g, "#").slice(0, 160)}|${fileOf(s)}`;
   let h = 0x811c9dc5;
   for (let i = 0; i < sig.length; i++) h = Math.imul(h ^ sig.charCodeAt(i), 0x01000193) >>> 0;
   return h.toString(36);
@@ -71,8 +73,8 @@ const empty = (): Reply => ({ status: 204, bytes: new ArrayBuffer(0) });
 
 export function recordOops(sql: SqlStorage, ip: string, body: Record<string, unknown>, now = Date.now()): Reply {
   const k = KINDS.find((x) => x === body.k);
-  if (!k || typeof body.m !== "string") return empty();
-  const m = scrub(body.m.slice(0, 2000), 240) || k;
+  if (!k || typeof body.m !== "string" || (k === "copy" && !HOST.test(body.m))) return empty();
+  const m = k === "copy" ? body.m : scrub(body.m.slice(0, 2000), 240) || k;
   const s = typeof body.s === "string" ? scrub(body.s.slice(0, 4000), 900) : "";
   const w = plain(body.w, /^[a-z0-9/-]{1,60}$/, "other");
   const b = plain(body.b, /^[\w .?]{1,40}$/, "?");
@@ -124,8 +126,11 @@ export function oopsReport(sql: SqlStorage, now: number): { problems: Trouble[];
   };
 }
 
-/** How many kinds of problem people met in the last week: the back office's first page says so. */
-export const oopsLately = (sql: SqlStorage, now: number) => Number(sql.exec(`SELECT COUNT(*) AS n FROM oops WHERE k != 'file' AND last > ?`, now - 7 * 86_400_000).one().n);
+/** How many kinds of problem people met in the last week, and at how many addresses a copy of the site was opened: the back office's first page says so. */
+export function oopsLately(sql: SqlStorage, now: number): { oops: number; copies: number } {
+  const count = (which: string) => Number(sql.exec(`SELECT COUNT(*) AS n FROM oops WHERE ${which} AND last > ?`, now - 7 * 86_400_000).one().n);
+  return { oops: count("k NOT IN ('file', 'copy')"), copies: count("k = 'copy'") };
+}
 
 /** It has been put right: gone from the list, until it happens again. */
 export function oopsFixed(sql: SqlStorage, id: unknown) {
