@@ -3166,16 +3166,17 @@ try {
     await cold.locator(".nav-ledger").click();
     await cold.locator(".line-head").first().waitFor();
     await settle();
-    assert.deepEqual(await cold.evaluate(async () => {
-      const page = document as Document & { startViewTransition: unknown }, own = document.startViewTransition;
+    assert.deepEqual(await cold.evaluate(`(async () => {
+      const own = document.startViewTransition, name = "hasUAVisualTransition", said = Object.getOwnPropertyDescriptor(PopStateEvent.prototype, name);
       let moves = 0;
-      page.startViewTransition = function (this: Document, ...update: Parameters<typeof own>) { moves++; return own.apply(this, update); };
-      addEventListener("popstate", (e) => void Object.defineProperty(e, "hasUAVisualTransition", { value: true }), { capture: true, once: true });
+      document.startViewTransition = (update) => { moves++; return own.call(document, update); };
+      Object.defineProperty(PopStateEvent.prototype, name, { configurable: true, get: () => true });
       history.back();
       await new Promise((done) => setTimeout(done, 700));
-      Reflect.deleteProperty(page, "startViewTransition");
-      return [moves, document.querySelector(".page")?.getAttribute("data-at"), document.documentElement.className.includes("moving")];
-    }), [0, "home", false], "what the browser has moved is not moved again");
+      Object.defineProperty(PopStateEvent.prototype, name, said);
+      delete document.startViewTransition;
+      return [moves, document.querySelector(".page").dataset.at, document.documentElement.className.includes("moving")];
+    })()`), [0, "home", false], "what the browser has moved is not moved again");
     console.log("C80: a swipe from the edge leads from a statement to its list, and from the list out of the import");
     console.log("C67: category push/pop, heading focus, scroll restoration, reduced motion, sheet pulls and standalone edge gestures passed");
     await cdp.detach();
