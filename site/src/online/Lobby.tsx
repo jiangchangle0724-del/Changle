@@ -1,4 +1,4 @@
-import { BookOpenText, Check, Dices, Hand, Link2, Play, RotateCw, Share2, Trophy, Tv, UserPlus, VolumeX } from "lucide-react";
+import { BookOpenText, Check, Dices, Hand, Link2, Play, RotateCw, Share2, Trophy, Tv, UserPlus, UsersRound, VolumeX } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { GAME_BY_ID, isNewGame, type GameId } from "../games/registry";
 import { mod } from "../home/round";
@@ -23,7 +23,7 @@ import { EveCard } from "./fire/eve";
 import { CallFriends } from "./table/CallFriends";
 import { Emotes } from "./table/Emotes";
 import { Sitter } from "./table/Sitter";
-import { STOOL_UNTIL } from "./table/layout";
+import { knownSeats, STOOL_UNTIL } from "./table/layout";
 import { cameBack, keepTonight, nextDish, plain, servable, settled } from "./table/menu";
 import { NightSheet } from "./table/Night";
 import { RoundTable } from "./table/RoundTable";
@@ -36,6 +36,8 @@ import "./table/lobby.css";
 
 const NOBODY: SeatView[] = [];
 const loadCard = () => import("./table/DishSheet");
+/** 报数 (OnlineRoom.tsx puts it up): its own file */
+const loadCount = () => import("./table/Count");
 const DishSheet = lazy(loadCard);
 
 const indexOf = (id: GameId) => ONLINE_GAMES.indexOf(id);
@@ -68,7 +70,8 @@ function LobbyTable() {
   const seats = useMemo(() => (down ? all.map((s) => (s.id === me ? { ...s, on: false } : s)) : all), [all, down, me]);
   const host = room?.host ?? "";
   const stool = seats.length < STOOL_UNTIL;
-  const { crowd, say, wave } = useCrowd(seats, host, stool);
+  const known = knownSeats(room);
+  const { crowd, say, wave } = useCrowd(seats, host, stool, known);
   const { table, games, front, place, at, game, still, setStill, own, setOwn, onFront } = useTurning(wave, loadScreen);
   const mine = seats.find((s) => s.id === me);
   const played = room?.night?.games;
@@ -91,6 +94,14 @@ function LobbyTable() {
     const id = window.setTimeout(() => void loadCard().catch(() => {}), 1800);
     return () => window.clearTimeout(id);
   }, []);
+
+  // (and the one they count off with, on every phone: when the host says so, all of them have it up at once)
+  const many = seats.length > 2;
+  useEffect(() => {
+    if (!many) return;
+    const id = window.setTimeout(() => void loadCount().catch(() => {}), 2600);
+    return () => window.clearTimeout(id);
+  }, [many]);
 
   /* ---------- this phone's hand on the table ---------- */
   const turned = (i: number, stopped: boolean, byHand: boolean) => {
@@ -296,6 +307,7 @@ function LobbyTable() {
           ref={table}
           seats={seats}
           host={host}
+          known={known}
           me={me}
           you={ui("you")}
           crowd={crowd}
@@ -447,6 +459,16 @@ function LobbyTable() {
               )}
             </p>
           </>
+        )}
+        {/* 报数 (Jan 1): then the table sits as the room does, and every game that goes round goes round the room. Said until it has;
+            after that it is among the host's other things (TableSheet.tsx) */}
+        {isHost && !down && !calling && players.length > 2 && !known && (
+          <p className="lobby-wait">
+            <button type="button" className="link-btn lobby-count" onClick={() => { haptic(12); act({ a: "line" }); }}>
+              <UsersRound size={17} aria-hidden="true" />
+              {zh ? "人齐了？报个数，座位就和真人一样" : "All here? Count off for your seats"}
+            </button>
+          </p>
         )}
         <i className="foot-edge" />
       </div>

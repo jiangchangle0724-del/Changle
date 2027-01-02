@@ -1,6 +1,7 @@
 /*
- * 流氓十三张: 报数, a table seated as the room is by counting off (games/rogueSeats.tsx), and everyone in a grid, to be
- * picked with a thumb when there are too many round the table. In the game's own box: the bars above and below stay.
+ * 报数, a table seated as the room is by counting off (games/countOff.tsx), and everyone in a grid, to be picked with a
+ * thumb when there are too many round the table. In the box of whatever it is for: 流氓十三张's on one phone, the whole
+ * phone or the whole TV for a table online (online/table/count.css). (rgq-: it began in 流氓十三张)
  */
 .rgq {
   position: absolute;
@@ -14,10 +15,6 @@
   background:
     radial-gradient(90% 50% at 50% 30%, color-mix(in oklab, var(--dusk-3) 60%, transparent), transparent),
     var(--night);
-}
-/* (somebody else's drinking waits behind the one question) */
-.rgq.is-late {
-  z-index: 130;
 }
 .rgq h2 {
   margin: 0;
@@ -63,7 +60,18 @@
   color: var(--on-gel);
   font: 800 var(--text-xs) / 1 var(--font-text);
 }
-.rgq-line img {
+/* somebody, as their screen draws them: as big as this */
+.rgq-face {
+  position: relative;
+  display: block;
+  flex: none;
+}
+.rgq-face > * {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.rgq-line .rgq-face {
   width: 34px;
   height: 34px;
   margin: -4px -2px 0;
@@ -208,7 +216,7 @@
   font: 800 var(--text-xs) / 1.3 var(--font-text);
   -webkit-tap-highlight-color: transparent;
 }
-.rgq-one img {
+.rgq-one .rgq-face {
   width: var(--face);
   height: var(--face);
   margin-bottom: calc(var(--face) * -0.13);
@@ -220,7 +228,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.rgq-one:active img {
+.rgq-one:active .rgq-face {
   scale: 0.9;
 }
 .rgq-one {
@@ -248,7 +256,7 @@
 .rgq-one.is-off {
   opacity: 0.45;
 }
-.rgq-one.is-away img {
+.rgq-one.is-away .rgq-face {
   opacity: 0.6;
 }
 
@@ -344,7 +352,7 @@
   margin-left: 12px;
   font-size: 24px;
 }
-.rgq.is-tv li img {
+.rgq.is-tv li .rgq-face {
   width: 68px;
   height: 68px;
   margin: -8px -4px 0;

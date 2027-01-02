@@ -229,6 +229,8 @@ export type RoomEvent =
   | { k: "spin"; scope: SpinScope; by: string; index: number; delta: number; duration: number }
   | { k: "join"; pid: string }
   | { k: "left"; pid: string }
+  /** 报数 is over, and everyone is where they really sit (RoomView.placed) */
+  | { k: "seated" }
   | { k: "host"; pid: string }
   | { k: "fx"; fx: Fx; pid?: string; data?: number[] };
 
@@ -247,12 +249,6 @@ export type RogueView = {
   slow?: boolean;
   /** 慢慢来: who still has to drink before the next card, from when (the stamp) and until when at the latest */
   rest?: { who: string[]; from: number; until: number } | null;
-  /** 报数: who has counted off so far, each on the right of the one before; null when nobody is */
-  line?: string[] | null;
-  /** everyone sits as they really do (RoomView.placed) */
-  seated?: boolean;
-  /** who has come since it was, and hasn't said whom they sit beside */
-  late?: string[];
   drawer: string | null;
   card: { rank: Rank; suit: Suit } | null;
   left: number;
@@ -1868,11 +1864,16 @@ export type RoomView = {
   /** which game is on, even when this view leaves its details out (a big screen) */
   playing: GameId | null;
   /**
-   * The host has put everyone where they really sit: `seats` (without those just watching) goes round
-   * the real table, clockwise as seen from above, so the next one is on each player's left. Gone as soon
-   * as someone new sits down, until the host has put them in their place too.
+   * Everyone is where they really sit (they have counted off, 报数, or the host has put them there): `seats` (without
+   * those just watching) goes round the real table, clockwise as seen from above, so the next one is on each player's
+   * left. Gone as soon as someone new sits down, until they have said where (`late`) or the host has put them in their
+   * place too. Somebody whose phone is away says so when it is back.
    */
   placed?: boolean;
+  /** 报数 is on: who has said so, in order, each on the right of the one before (the first is number one) */
+  line?: string[];
+  /** who has sat down since, and may say now whom they sit beside (Action "beside"): their own phone asks them */
+  late?: string[];
   /** big screens (a TV or computer) showing this table right now */
   screens: number;
   /** there is a big screen (or a phone that is one), and nothing can be heard from any: the phones are silent all the same (online/oneSound.ts), and the host's says to go and tap it */
@@ -1912,6 +1913,16 @@ export type Action =
   | { a: "makeHost"; pid: string }
   /** the host: this is how the players really sit, clockwise as seen from above (every one of them; RoomView.placed) */
   | { a: "sit"; order: string[] }
+  /** 报数: the host has the table count off, from themselves to the right (`on: false`: never mind) */
+  | { a: "line"; on?: boolean }
+  /** "here!": on the right of `after`, who was the last to say so; the host may say it for somebody else (`who`) */
+  | { a: "here"; after: string; who?: string }
+  /** whoever said so last didn't mean to (themselves, or the host) */
+  | { a: "oops" }
+  /** the host: that will do; whoever hasn't is asked later */
+  | { a: "seated" }
+  /** somebody who came after that (RoomView.late): who is on their left; nobody named: they can't say */
+  | { a: "beside"; of?: string }
   | { a: "rename"; name: string }
   | { a: "react"; r: Reaction }
   /** 弹幕: `t` their own words, `r` a ready line, `v` one with a voice; `s` how it comes across the screen */

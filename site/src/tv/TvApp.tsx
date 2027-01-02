@@ -42,6 +42,7 @@ import "./states.css";
 // the DJ booth brings the speaker (its own sound chain and music): only DJ tables load it
 const TvDj = lazy(() => import("../party/dj/TvDj"));
 // New Year's Eve only
+const TvCount = lazy(() => import("../online/table/Count").then((m) => ({ default: m.TvCount })));
 const EveTv = lazy(() => import("../online/eve/EveTv").catch(() => ({ default: () => null })));
 
 /**
@@ -223,6 +224,11 @@ function TvScreen({ create, back, onFresh, onJoin, onAgain }: { create: boolean;
       <TablePenalty value={room?.penalty ?? ""}>
         {body}
         {room && <Serve room={room} ready={loadTvView} />}
+        {room && room.seats.length > 2 && !stopped && (
+          <Suspense fallback={null}>
+            <TvCount sound={plays} />
+          </Suspense>
+        )}
         {status === "reconnecting" && <div className="tv-reconnecting" role="status">{zh ? "网断了，正在重连" : "Connection lost. Reconnecting"}</div>}
         {room && <TvCorner room={room} on={on ?? null} chip={on !== "dj"} gel={light} sound={audio} />}
         {room && <Shouts screen />}

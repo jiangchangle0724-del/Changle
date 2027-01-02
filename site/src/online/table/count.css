@@ -1,0 +1,51 @@
+/*
+ * 报数 over a whole phone, or the whole big screen (Count.tsx; what is in it: styles/count-off.css). Over the lobby's table and
+ * every game, under nothing: for the ten seconds it takes, it is the one thing there is to do.
+ */
+.count-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 130;
+  background: var(--night);
+}
+.count-layer > .rgq {
+  padding: calc(var(--safe-top) + var(--space-4)) max(var(--space-4), env(safe-area-inset-right, 0px)) calc(var(--safe-bottom) + var(--space-4)) max(var(--space-4), env(safe-area-inset-left, 0px));
+}
+/* (a person is drawn standing on the lower part of their box, with room over their head for a hat: a little bigger here, and their
+   feet where the name begins) */
+.count-layer .rgq-face > * {
+  transform: scale(1.25);
+  transform-origin: 50% 105%;
+}
+.count-layer .rgq-line .rgq-face > * {
+  transform-origin: 40% 84%;
+}
+/* (the whole phone is theirs: so is what there is to press) */
+.count-layer .rgq-me {
+  max-height: 460px;
+}
+@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+  .count-layer > .rgq {
+    padding-block: var(--space-3);
+  }
+  .count-layer .rgq:not(.is-tv) > .rgq-mine {
+    align-self: center;
+    width: min(36vw, 78vh);
+    height: auto;
+    aspect-ratio: 1;
+  }
+}
+.count-layer.is-tv {
+  position: absolute;
+  z-index: 60;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .count-layer {
+    animation: count-in var(--dur-enter) var(--ease-out);
+  }
+}
+@keyframes count-in {
+  from {
+    opacity: 0;
+  }
+}

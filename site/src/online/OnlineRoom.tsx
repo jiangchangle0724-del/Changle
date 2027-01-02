@@ -31,6 +31,8 @@ const Watch = lazy(() => import("../tv/Watch"));
 // New Year's Eve only (online/eve)
 const EvePhone = lazy(() => import("./eve/EvePhone").catch(() => ({ default: () => null })));
 // a penalty only ever comes out of a game
+/** 报数, and the one question for somebody who came after it (table/Count.tsx) */
+const Count = lazy(() => import("./table/Count"));
 const NetPenaltyLayer = lazy(() => import("./Overlays").then((m) => ({ default: m.NetPenaltyLayer })));
 
 type Session = { name: string; create: boolean; n: number };
@@ -197,6 +199,11 @@ function Stage({ create, name, plays, onSeat, onExit, onRejoin, onForget }: { on
           )}
         </ScreenGuard>
         <Serve room={room} ready={loadScreen} />
+        {!mirrored && (room.line || room.late) && (
+          <Suspense fallback={null}>
+            <Count />
+          </Suspense>
+        )}
         {!mirrored && <Shouts />}
         {!mirrored && <Loud />}
         {!mirrored && <Fireworks />}

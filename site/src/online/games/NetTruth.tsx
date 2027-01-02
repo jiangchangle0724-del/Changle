@@ -63,9 +63,12 @@ const FOR_THEM_MS = 8000;
 /** 猜歌名 for a dare: its own file, when a card wants it */
 const RaceTable = lazy(() => import("../../games/guest/RaceTable"));
 
+/** Up to this many the host moves about by hand; with more, they count off. */
+const COUNTS = 4;
+
 export function NetTruth({ v: view, onLeave }: { v: TruthView; onLeave: () => void }) {
   const v = useMemo(() => asKnown(view), [view]);
-  const { room, me, isHost, g, nameOf, now } = useRoom();
+  const { room, me, isHost, act, g, nameOf, now } = useRoom();
   const { ui, tr, lang, sound, tvSound } = useStore();
   const zh = lang === "zh";
   const custom = usePenaltyText().isCustom;
@@ -789,9 +792,10 @@ export function NetTruth({ v: view, onLeave }: { v: TruthView; onLeave: () => vo
           ) : nudged ? (
             zh ? "再用力一点" : "A little harder"
           ) : askSeats ? (
-            <button type="button" className="td-hotter td-ask-seats" onClick={() => setArranging(true)}>
+            // (more than a few of them: each says where they are on their own phone, 报数, online/table/Count.tsx. Whoever has only just come is asked that there, too)
+            <button type="button" className="td-hotter td-ask-seats" onClick={() => (seats.length > COUNTS ? act({ a: "line" }) : setArranging(true))}>
               <Armchair aria-hidden="true" />
-              {zh ? "让小人坐到真实的位置" : "Put everyone in their real seat"}
+              {seats.length > COUNTS ? (zh ? "报数，让小人坐到真实的位置" : "Count off, so everyone sits as they really do") : zh ? "让小人坐到真实的位置" : "Put everyone in their real seat"}
             </button>
           ) : seatsSaid ? (
             zh ? "座位对上了，瓶子真的指着那个人" : "Real seats: the bottle now points at the real person"

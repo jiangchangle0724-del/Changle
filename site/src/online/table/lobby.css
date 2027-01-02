@@ -243,6 +243,18 @@
   align-self: center;
   min-height: var(--tap);
 }
+.lobby-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: -8px 0;
+  color: var(--color-text);
+  text-decoration-color: color-mix(in oklab, var(--color-warning) 70%, transparent);
+}
+.lobby-count svg {
+  flex: none;
+  color: var(--color-warning);
+}
 .lobby-wait {
   display: flex;
   align-items: center;
