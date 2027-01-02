@@ -434,7 +434,7 @@ const FLICK = 26;
  * 送花 and 扔番茄: the two big buttons. Tap one, or flick it up off the phone at the stage: it follows
  * the finger, and goes when it's let go. One every `TOSS_GAP`.
  */
-export function TossRow({ to, onToss, held }: { to: Actor; onToss: (kind: Kind, to: string) => void; held?: Kind }) {
+export function TossRow({ to, onToss, held, shh }: { to: Actor; onToss: (kind: Kind, to: string) => void; held?: Kind; /** the host keeps this phone quiet: nothing leaves it, and a tap says so */ shh?: boolean }) {
   const { lang } = useStore();
   const zh = lang === "zh";
   const last = useRef(0);
@@ -445,6 +445,7 @@ export function TossRow({ to, onToss, held }: { to: Actor; onToss: (kind: Kind, 
     if (t - last.current < TOSS_GAP) return;
     last.current = t;
     onToss(kind, to.pid);
+    if (shh) return;
     haptic(kind === "rose" ? 8 : [10, 24, 14]);
     launch(btn, kind, from);
   };
@@ -506,7 +507,7 @@ export function TossRow({ to, onToss, held }: { to: Actor; onToss: (kind: Kind, 
     </button>
   );
   return (
-    <div className="dm-toss-row">
+    <div className="dm-toss-row" data-shh={shh || undefined}>
       {btn("rose", zh ? "送花" : "Rose", zh ? `给 ${to.name}` : `for ${to.name}`)}
       {btn("tomato", zh ? "扔番茄" : "Tomato", zh ? `砸 ${to.name}` : `at ${to.name}`)}
     </div>
@@ -535,7 +536,7 @@ export function Tally({ c }: { c?: [number, number] }) {
 }
 
 /** Someone watching, at the bows: whom to throw at (with their roses and tomatoes so far), the two buttons, and a line to send. */
-export function TossPad({ v, actors, onToss, onSay }: { v: DramaView; actors: Actor[]; onToss: (kind: Kind, to: string) => void; onSay: (line: { p: number } | { t: string }) => void }) {
+export function TossPad({ v, actors, onToss, onSay, shh }: { v: DramaView; actors: Actor[]; onToss: (kind: Kind, to: string) => void; onSay: (line: { p: number } | { t: string }) => void; /** what the host has no wish for from this phone (TossRow, SayStrip) */ shh?: { toss: boolean; say: boolean } }) {
   const { lang } = useStore();
   const zh = lang === "zh";
   const cheer = useCheer(v);
@@ -560,8 +561,8 @@ export function TossPad({ v, actors, onToss, onSay }: { v: DramaView; actors: Ac
           ))}
         </div>
       )}
-      <TossRow to={target} onToss={onToss} />
-      <SayStrip onSay={onSay} />
+      <TossRow to={target} onToss={onToss} shh={shh?.toss} />
+      <SayStrip onSay={onSay} shh={shh?.say} />
     </section>
   );
 }
@@ -570,7 +571,7 @@ export function TossPad({ v, actors, onToss, onSay }: { v: DramaView; actors: Ac
  * 飘一句弹幕: the ready lines in a row to swipe through, one tap sends; the first opens a sheet for a
  * few words of one's own. One every few seconds: the row dims while the last is on its way.
  */
-export function SayStrip({ onSay }: { onSay: (line: { p: number } | { t: string }) => void }) {
+export function SayStrip({ onSay, shh }: { onSay: (line: { p: number } | { t: string }) => void; /** no lines now, from this phone or from any: a tap says so */ shh?: boolean }) {
   const { lang } = useStore();
   const zh = lang === "zh";
   const [open, setOpen] = useState(false);
@@ -587,13 +588,14 @@ export function SayStrip({ onSay }: { onSay: (line: { p: number } | { t: string 
   const send = (line: { p: number } | { t: string }) => {
     if (!ready) return;
     onSay(line);
+    if (shh) return;
     setSentAt(Date.now());
     haptic(6);
   };
   return (
     <>
-      <div className={`dm-say-strip ${ready ? "" : "is-sent"}`} role="group" aria-label={zh ? "飘一句弹幕" : "Send a line across the stage"}>
-        <button type="button" className="dm-say-chip is-own" onClick={() => setOpen(true)}>
+      <div className={`dm-say-strip ${ready ? "" : "is-sent"}`} data-shh={shh || undefined} role="group" aria-label={zh ? "飘一句弹幕" : "Send a line across the stage"}>
+        <button type="button" className="dm-say-chip is-own" onClick={() => (shh ? onSay({ t: "" }) : setOpen(true))}>
           <MessageSquareText size={16} aria-hidden="true" />
           {zh ? "自己写" : "Your own"}
         </button>

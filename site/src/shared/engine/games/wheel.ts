@@ -3,7 +3,7 @@ import { cameDown, fallsOn, landed, namesNext, wentRound, type Hads } from "../.
 import { DARES, promptText, TRUTHS, type Heat } from "../../../data/truthDare";
 import { maskDanmu } from "../../dj/danmu";
 import type { WheelSliceKind, WheelSliceView, WheelView } from "../../protocol";
-import { MIN_TRAVEL, ringOf, SHOW, speedTo, turn, TURN_OVER, type Ring } from "../../wheelSpin";
+import { MIN_TRAVEL, mod, ringOf, SHOW, speedTo, turn, TURN_OVER, type Ring } from "../../wheelSpin";
 import { clean, intIn, num, range, t as say, type Api, type GameDef } from "../api";
 
 /**
@@ -14,6 +14,10 @@ import { clean, intIn, num, range, t as say, type Api, type GameDef } from "../a
  *
  * 大家来写: everyone puts a slice or more on the wheel from their own phone. Nobody is told whose is
  * whose until the wheel stops on it; whoever wrote that one may then put a new one in its place.
+ *
+ * 掉线 is no way out (Steve, 2027-01-01: 「掉线的玩家好像不会被抽到？要让抽到，并且掉线的玩家会更有几率被抽到」): a phone
+ * that has dropped keeps its turn, the wheel turns for it by itself, and until it is back its chances are double: an
+ * extra turn a round (`after`), and a name twice as wide when a second spin picks who (`askFate`).
  */
 type S = {
   turn: string;
@@ -53,6 +57,12 @@ type S = {
   fresh?: Record<string, WheelSliceView>;
   /** how many wheels this table has written */
   wrote?: number;
+  /** where the disc stood after the last spin: one that starts by itself starts there */
+  rest?: number;
+  /** the wheel is about to turn by itself, for a phone that has dropped: in which turn, and when */
+  auto?: { n: number; at: number } | null;
+  /** an extra turn, of somebody whose phone has dropped: after whom the round goes on */
+  cut?: string | null;
 };
 
 const KINDS: WheelSliceKind[] = ["drink", "safe", "truth", "dare", "again", "custom"];
@@ -64,6 +74,12 @@ const NEXT_AFTER_CARD = 900;
 const SHOW_BY = 1000;
 /** Everyone's are in: the last face lights up, then the disc turns over. */
 const UP_AFTER = 1300;
+/** It's the turn of somebody whose phone has dropped: everyone reads that, then the wheel turns for them. */
+const AUTO_AFTER = 2600;
+/** ...and one that drops in the middle of its turn may be back in a moment (a lock screen, a lift). */
+const AUTO_GONE = 7000;
+/** How much likelier the wheel picks a phone that has dropped than one that is here. */
+const AWAY = 2;
 
 function defaults(): WheelSliceView[] {
   return DEFAULT_SLICES.map((s) => ({ id: s.id, label: { ...s.label }, kind: s.kind }));
@@ -148,6 +164,67 @@ function start(s: S, who: string, api: Api, again = false) {
   s.again = again;
   s.n = (s.n ?? 0) + 1;
   s.order = api.ids();
+  mind(s, api);
+}
+
+/** Somebody at the table has their phone here. */
+const anyHere = (api: Api) => api.ids().some((id) => api.online(id));
+
+/**
+ * Whose turn it is has dropped off, and somebody else is here to see it: the wheel turns for them (or picks for them,
+ * 指定一人喝). Nobody here at all: it waits for the first one back.
+ */
+function mind(s: S, api: Api, ms = AUTO_AFTER) {
+  const waits = (s.phase === "spin" || s.phase === "pick") && api.has(s.turn) && !api.online(s.turn) && anyHere(api);
+  if (!waits) {
+    if (s.auto) api.clear("auto");
+    s.auto = null;
+  } else if (!s.auto || s.auto.n !== s.n || api.now > s.auto.at + 1000) {
+    s.auto = { n: s.n ?? 0, at: api.now + ms };
+    api.timer("auto", s.auto.at, s.n ?? 0);
+  }
+}
+
+/** Who sits after `pid`: round the table, whether their phone is here or not. */
+function beside(pid: string, api: Api, order = api.ids()): string {
+  const ids = api.ids();
+  const at = order.indexOf(pid);
+  return [...order.slice(at + 1), ...order.slice(0, at + 1)].find((id) => ids.includes(id)) ?? ids[0] ?? "";
+}
+
+/**
+ * Whose turn comes after this one. It goes round the table; and in between, somebody whose phone has dropped can get one
+ * more: on average one a round for each of them, so they have two turns for everybody else's one. Never right before or
+ * after their own (with two at the table there is no in between).
+ */
+function after(s: S, api: Api): string {
+  const ids = api.ids();
+  const next = beside(s.cut ?? s.turn, api);
+  const extra = !s.cut && anyHere(api) ? ids.filter((id) => !api.online(id) && id !== s.turn && id !== next) : [];
+  if (extra.length && api.rand() < (extra.length * (AWAY - 1)) / (ids.length - 2)) {
+    s.cut = s.turn;
+    return extra[api.int(extra.length)];
+  }
+  s.cut = null;
+  return next;
+}
+
+/** The disc is on its way: how hard, and from where. Where that stops is worked out here. `own`: a hand flung it. */
+function send(s: S, api: Api, from: number, speed: number, by: string, own = true) {
+  const go = turn(ringFor(s), from, speed);
+  if (Math.abs(go.to - go.from) < MIN_TRAVEL) return;
+  s.result = go.index;
+  s.spin = { from, speed, at: api.now };
+  s.rest = mod(go.to, 360);
+  s.revealAt = api.now + go.time * 1000;
+  s.phase = "spinning";
+  s.again = false;
+  s.began ??= api.now;
+  if (own) s.had = wentRound(s.had ?? {}, s.turn, go.to - go.from);
+  // (for the older pages: they turn their own wheel to the slice)
+  api.spin("wheel", by, go.index, Math.max(-5000, Math.min(5000, go.to - go.from)), Math.min(6.5, go.time));
+  mind(s, api);
+  api.timer("apply", s.revealAt + SHOW + (s.by?.[go.index] ? SHOW_BY : 0));
 }
 
 /** This turn has nothing left to it: the next one comes by itself in a while (or at once, with a tap). */
@@ -156,13 +233,14 @@ function over(s: S, api: Api, ms: number) {
   api.timer("next", api.now + ms, s.n ?? 0);
 }
 
-/** The disc turns over to these people's names and spins again. */
+/** The disc turns over to these people's names and spins again. Whoever's phone has dropped has more of it. */
 function askFate(s: S, api: Api, list: string[], why: "pick" | "doer") {
-  const ring = ringOf(list.map(() => 1));
+  const wide = list.map((id) => (api.online(id) ? 1 : AWAY));
   const speed = 1150 + 500 * api.rand();
-  const go = turn(ring, 0, speed);
+  const go = turn(ringOf(wide), 0, speed);
   s.phase = "fate";
-  s.fate = { list, speed, at: api.now + TURN_OVER, why, to: go.index };
+  s.fate = { list, speed, at: api.now + TURN_OVER, why, to: go.index, ...(wide.some((w) => w !== 1) ? { wide } : {}) };
+  mind(s, api);
   api.timer("fate", s.fate.at + go.time * 1000 + SHOW, s.n ?? 0);
 }
 
@@ -202,7 +280,10 @@ function settle(s: S, api: Api, pid: string) {
       return over(s, api, NEXT_AFTER_PENALTY);
     case "drink":
       // (they still have to say who)
-      if (!who) return void (s.phase = "pick");
+      if (!who) {
+        s.phase = "pick";
+        return mind(s, api);
+      }
       api.penalty(who, slice.id === "all" ? "everyone" : slice.id === "full" ? "full" : slice.id === "two" ? "two" : "sip", note);
       return over(s, api, NEXT_AFTER_PENALTY);
   }
@@ -251,19 +332,7 @@ export const wheel: GameDef<S> = {
           if (index === null || num(g.duration, 0.3, 6.5) === null || num(g.delta, -5000, 5000) === null) return;
           speed = speedTo(ring, 0, index, () => api.rand());
         }
-        const go = turn(ring, from, speed);
-        if (Math.abs(go.to - go.from) < MIN_TRAVEL) return;
-        s.result = go.index;
-        s.spin = { from, speed, at: api.now };
-        s.revealAt = api.now + go.time * 1000;
-        s.phase = "spinning";
-        s.again = false;
-        s.began ??= api.now;
-        s.had = wentRound(s.had ?? {}, s.turn, go.to - go.from);
-        // (for the older pages: they turn their own wheel to the slice)
-        api.spin("wheel", pid, go.index, Math.max(-5000, Math.min(5000, go.to - go.from)), Math.min(6.5, go.time));
-        api.timer("apply", s.revealAt + SHOW + (s.by?.[go.index] ? SHOW_BY : 0));
-        return;
+        return send(s, api, from, speed, pid);
       }
       case "write": {
         // 大家来写: the host asks everyone for a slice, or calls it off
@@ -278,7 +347,7 @@ export const wheel: GameDef<S> = {
         start(s, s.turn, api);
         s.phase = "write";
         s.write = { each: eachOf(api.ids().length), got: {} };
-        return;
+        return mind(s, api);
       }
       case "put": {
         if (!api.has(pid) || !Array.isArray(g.slices)) return;
@@ -303,7 +372,7 @@ export const wheel: GameDef<S> = {
         s.had = cameDown(s.had ?? {}, [target], s.slices[s.result]);
         api.penalty([target], "sip", sliceLabel(s.slices[s.result], api.customPenalty));
         over(s, api, NEXT_AFTER_PENALTY);
-        return;
+        return mind(s, api);
       }
       case "fate": {
         // 让命运来挑: the disc turns over and picks one of the others
@@ -314,23 +383,25 @@ export const wheel: GameDef<S> = {
       }
       case "done":
       case "pass": {
-        const mine = pid === (s.doer ?? s.turn);
+        const doer = s.doer ?? s.turn;
+        const mine = pid === doer;
         if (s.phase !== "prompt" || (!mine && pid !== s.turn && !host)) return;
-        if (g.x === "pass" && mine) {
-          api.penalty([pid], "sip");
+        // (their own phone says they'd rather pay; of one that has dropped, the host's does)
+        if (g.x === "pass" && (mine || !api.online(doer))) {
+          api.penalty([doer], "sip");
           over(s, api, NEXT_AFTER_PENALTY);
         } else over(s, api, NEXT_AFTER_CARD);
         return;
       }
       case "next": {
         if (s.phase !== "result" || (pid !== s.turn && !host)) return;
-        start(s, api.next(s.turn), api);
+        start(s, after(s, api), api);
         return;
       }
       case "skip": {
         // (the turn the host meant to skip: a second tap, or one sent late, mustn't skip the next player too)
         if (!host || s.phase === "spinning" || s.phase === "fate" || s.phase === "write" || (g.at !== undefined && g.at !== `${s.phase}:${s.turn}`)) return;
-        start(s, api.next(s.turn), api);
+        start(s, after(s, api), api);
         return;
       }
       case "slices": {
@@ -371,8 +442,9 @@ export const wheel: GameDef<S> = {
       case "finish": {
         // 结束: every phone and the big screen go to the night's summary together, from this moment on (never out of a spin on its way)
         if (!host || !s.spins || s.phase === "spinning" || s.phase === "fate" || s.phase === "write") return;
-        start(s, s.phase === "spin" ? s.turn : api.next(s.turn), api);
+        start(s, s.phase === "spin" ? s.turn : after(s, api), api);
         s.phase = "end";
+        mind(s, api);
         s.over = { at: api.now, ms: Math.round(api.now - (s.began ?? api.now)) };
         return;
       }
@@ -402,7 +474,14 @@ export const wheel: GameDef<S> = {
     if (key === "apply") return apply(s, api);
     if (d !== undefined && d !== (s.n ?? 0)) return;
     if (key === "up" && s.phase === "write") return turnUp(s, api);
-    if (key === "next" && s.phase === "result") start(s, api.next(s.turn), api);
+    if (key === "next" && s.phase === "result") start(s, after(s, api), api);
+    if (key === "auto") {
+      s.auto = null;
+      if (api.online(s.turn) || !anyHere(api)) return;
+      if (s.phase === "spin") return send(s, api, s.rest ?? 0, 1080 + 620 * api.rand(), s.turn, false);
+      if (s.phase === "pick") askFate(s, api, api.ids().filter((id) => id !== s.turn), "pick");
+      return;
+    }
     if (key === "fate" && s.phase === "fate" && s.fate && s.result !== null) {
       const { list, to, why } = s.fate;
       const target = list[to];
@@ -416,20 +495,31 @@ export const wheel: GameDef<S> = {
     }
   },
 
-  // 大家来写 waits for whoever is here
-  join: (s, _pid, api) => allIn(s, api),
-  presence: (s, _pid, _on, api) => allIn(s, api),
+  // 大家来写 waits for whoever is here; and a wheel that turns by itself for a dropped phone stops waiting once it is back
+  join(s, _pid, api) {
+    allIn(s, api);
+    mind(s, api);
+  },
+  presence(s, pid, on, api) {
+    allIn(s, api);
+    mind(s, api, !on && pid === s.turn ? AUTO_GONE : AUTO_AFTER);
+  },
 
   leave(s, pid, api) {
     const ids = api.ids();
-    if (s.turn === pid) {
-      // the next one round, not whoever sits first
+    // (an extra turn in the middle of a round: where that goes on if the one it goes on after has left)
+    if (s.cut === pid) {
       const order = s.order ?? [];
       const at = order.indexOf(pid);
-      const after = at < 0 ? undefined : [...order.slice(at + 1), ...order.slice(0, at)].find((id) => ids.includes(id));
-      if (s.phase === "write" || s.phase === "end") s.turn = after ?? ids[0] ?? "";
-      else start(s, after ?? ids[0] ?? "", api);
+      s.cut = [...order.slice(at + 1), ...order.slice(0, Math.max(0, at))].reverse().find((id) => ids.includes(id)) ?? null;
     }
+    if (s.turn === pid) {
+      // the next one round, not whoever sits first
+      const next = beside(s.cut ?? pid, api, s.order);
+      s.cut = null;
+      if (s.phase === "write" || s.phase === "end") s.turn = next;
+      else start(s, next, api);
+    } else mind(s, api);
     if (s.phase === "write") return ids.length < 2 ? (void (s.write = null), start(s, s.turn, api)) : allIn(s, api);
     if (s.phase === "prompt" && s.doer === pid) over(s, api, NEXT_AFTER_CARD);
   },
@@ -449,10 +539,11 @@ export const wheel: GameDef<S> = {
       result: s.result,
       revealAt: s.revealAt,
       spin: s.spin ?? null,
-      fate: s.fate ? { list: s.fate.list, speed: s.fate.speed, at: s.fate.at, why: s.fate.why } : null,
+      fate: s.fate ? { list: s.fate.list, speed: s.fate.speed, at: s.fate.at, why: s.fate.why, ...(s.fate.wide ? { wide: s.fate.wide } : {}) } : null,
       doer: s.doer ?? null,
       who: s.who ?? "self",
       again: !!s.again,
+      ...(s.cut && s.phase !== "end" ? { extra: true as const } : {}),
       // a spicy card has its own words for a table that plays for its own penalty
       prompt: p ? promptText(p, api.customPenalty) : null,
       promptKind: s.promptKind,

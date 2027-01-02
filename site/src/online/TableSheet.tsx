@@ -1,4 +1,4 @@
-import { ChevronRight, Crown, House, Maximize, MonitorSpeaker, Music, Sparkles, Tv, UserPlus, Volume2, VolumeX, UsersRound } from "lucide-react";
+import { ChevronRight, Crown, House, Maximize, MessageCircleMore, MessageCircleOff, MonitorSpeaker, Music, Siren, Sparkles, Tv, UserPlus, Volume2, VolumeX, UsersRound } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Sheet } from "../components/Sheet";
 import type { T } from "../i18n";
@@ -10,6 +10,7 @@ import { useStore } from "../store";
 import { Art } from "../ui/Art";
 import { LangSwitch } from "../ui/LangSwitch";
 import { warmLoud } from "./loud/door";
+import { useMay } from "./may";
 import { TABLE_PENALTIES as PENALTIES } from "./penalty";
 import { useRoom } from "./RoomContext";
 import { AddHere } from "./table/AddHere";
@@ -34,7 +35,7 @@ export function TableSheet({ open, onClose, onInvite, onLeave, onPerson, onDress
         <ul className="ts-people" aria-label={ui("players")}>
           {room.seats.map((s) => {
             const mine = s.id === me;
-            const tag = s.id === room.host ? ui("host") : !s.on ? ui("away") : s.watch ? (zh ? "投屏" : "TV") : mine ? ui("you") : "";
+            const tag = s.id === room.host ? ui("host") : s.quiet ? (zh ? "禁言中" : "Muted") : !s.on ? ui("away") : s.watch ? (zh ? "投屏" : "TV") : mine ? ui("you") : "";
             return (
               <li key={s.id}>
                 <button type="button" className="ts-person" onClick={() => (mine ? onDress() : onPerson(s))}>
@@ -64,9 +65,13 @@ export function TableSheet({ open, onClose, onInvite, onLeave, onPerson, onDress
           )}
         </ul>
 
+        {room.boss && !isHost && <TakeOver onDone={onClose} />}
+
         <AddHere seats={room.seats} />
 
         <Penalty open={open} />
+
+        {isHost && <Lets />}
 
         <div className="ts-row">
           {tvSound ? (
@@ -217,6 +222,64 @@ export function TableSheet({ open, onClose, onInvite, onLeave, onPerson, onDress
   );
 }
 
+/** What everybody here may send: the host's two switches (Steve, 2027-01-01: 「房主也可以完全禁止音效」). One person: on their card (WhoSheet.tsx). */
+function Lets() {
+  const { act, g, room } = useRoom();
+  const { lang } = useStore();
+  const zh = lang === "zh";
+  const { off } = useMay();
+  // (打碟's own switch for its lines, which anybody has: on here is on there too)
+  const booth = room?.game?.id === "dj" ? room.game : null;
+  const say = !off.say && booth?.danmuOn !== false;
+  return (
+    <section className="ts-lets">
+      <h3>{zh ? "大家可以发" : "Everyone may send"}</h3>
+      <div>
+        <button
+          type="button"
+          className="ts-toggle"
+          aria-pressed={say}
+          onClick={() => {
+            act({ a: "hush", what: "say", on: say });
+            if (!say && booth?.danmuOn === false) g("danmu", { on: true });
+          }}
+        >
+          {say ? <MessageCircleMore aria-hidden="true" /> : <MessageCircleOff aria-hidden="true" />}
+          {say ? (zh ? "弹幕" : "Lines") : zh ? "弹幕关了" : "Lines off"}
+        </button>
+        <button type="button" className="ts-toggle" aria-pressed={!off.sound} onClick={() => act({ a: "hush", what: "sound", on: !off.sound })}>
+          {off.sound ? <VolumeX aria-hidden="true" /> : <Siren aria-hidden="true" />}
+          {off.sound ? (zh ? "音效关了" : "Sounds off") : zh ? "音效" : "Sounds"}
+        </button>
+      </div>
+    </section>
+  );
+}
+
+/** The site owner, at a table somebody else has: a tap, and it is his (RoomView.boss). */
+function TakeOver({ onDone }: { onDone: () => void }) {
+  const { act } = useRoom();
+  const { lang } = useStore();
+  const zh = lang === "zh";
+  return (
+    <button
+      type="button"
+      className="ts-tv ts-host"
+      onClick={() => {
+        act({ a: "takeHost" });
+        onDone();
+      }}
+    >
+      <Crown aria-hidden="true" />
+      <span>
+        <b>{zh ? "我来当主人" : "I'll host"}</b>
+        <small>{zh ? "你是站长，哪一桌都随时能拿回来" : "You run this site: any table is yours when you want it"}</small>
+      </span>
+      <ChevronRight aria-hidden="true" />
+    </button>
+  );
+}
+
 /** 换主人: somebody else picks the games and starts them from now on. A row that says so (a tap on a person does it too, for whoever knows). */
 function HandOver({ onDone }: { onDone: () => void }) {
   const { room, me, act } = useRoom();
@@ -343,7 +406,21 @@ export function GameExitSheet({ open, onClose, onLeave, way, children }: { open:
         <p className="hint" style={{ fontSize: "var(--text-md)", marginBottom: 18 }}>
           {KEPT[lang]}{zh ? `只是想换个游戏？叫主人${host ? `「${host}」` : ""}点左上角的「大厅」，选「带大家一起回」，不用离开。` : ` Only want a different game? Ask the host${host ? `, ${host},` : ""} to tap Home at the top left and bring everyone back to the table.`}
         </p>
-        {way && <div className="exit-ways">{way}</div>}
+        {(way || room?.boss) && (
+          <div className="exit-ways">
+            {way}
+            {/* (the site owner: one tap, and this sheet is the host's) */}
+            {room?.boss && (
+              <button type="button" className="btn btn-ghost btn-block exit-way" onClick={() => act({ a: "takeHost" })}>
+                <Crown size={24} aria-hidden="true" />
+                <span>
+                  {zh ? "我来当主人" : "I'll host"}
+                  <small>{zh ? "然后就能带大家一起回，挑下一个游戏" : "Then you can bring everyone back and pick the next game"}</small>
+                </span>
+              </button>
+            )}
+          </div>
+        )}
         <div className="row" style={{ gap: 10 }}>
           <button type="button" className="btn btn-ghost btn-block" onClick={onLeave}>
             <House size={18} aria-hidden="true" />

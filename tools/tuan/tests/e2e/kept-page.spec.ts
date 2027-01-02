@@ -90,7 +90,7 @@ test("a language chosen on the other page is this one's too", async () => {
   await expect(page).toHaveURL("/tuan/");
   expect(await same(page)).toBe(true);
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
-  await expect(page.getByRole("searchbox")).toHaveAttribute("placeholder", /[a-z]{3}/);
+  await expect(page.getByRole("searchbox")).toHaveAccessibleName(/[a-z]{3}/);
 });
 
 test("a merchant's page comes back as it was, looks again, and is nobody else's: signed out meanwhile, nothing of it is seen", async ({ request }) => {

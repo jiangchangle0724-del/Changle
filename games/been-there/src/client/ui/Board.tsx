@@ -22,7 +22,7 @@ import { LandStamp, Ride, leanFit, mix, placeCamLayers, project, rest, viewBoard
 import { stage, type DrawNow, type TossNow } from "./stage3d";
 import { paintStamp } from "./stampPaint";
 import { CARD_DRAW } from "../world3d/beats";
-import { cardDrawnAt, moveInPlay, noteStamp, planMove, ridesOn, stampOf, walkOf, withTimes, type RidePlan } from "./ridePlan";
+import { BEAT, beatsOf, cardDrawnAt, moveInPlay, noteStamp, planMove, ridesOn, stampOf, walkOf, withTimes, type Quick, type RidePlan } from "./ridePlan";
 import { sfx } from "../sound";
 import { World3D } from "./World3D";
 import { world3dWanted } from "./want3d";
@@ -335,6 +335,8 @@ function useFocus(v: RoomView, tv: boolean, winner: number | null): { focus: num
 /** How long a throw no ride plays stays on the 3D board (ms): its dice fly in and lie there, their sum
  * over them; doubles a little longer, for their call. */
 const TOSS_MS = { plain: 2800, doubles: 3600 };
+/** …and a computer's, which goes by quicker (and in fast forward, in a moment): till its token is there. */
+const TOSS_QUICK: Record<Quick, number> = { 1: 2100, 2: 620 };
 
 type Thrown = { id: number; at: number; e: Extract<GameEvent, { t: "roll" }> };
 /** The table's latest throw, anyone's. */
@@ -361,10 +363,11 @@ function useToss(hit: Thrown | null, ride: RidePlan | null, on: boolean) {
   useEffect(() => {
     if (key === null || !hit) return;
     const doubles = !!hit.e.doubles && hit.e.dice.length === 2;
-    const left = hit.at + (doubles ? TOSS_MS.doubles : TOSS_MS.plain) - serverNow();
+    const q = hit.e.q;
+    const left = hit.at + (q ? TOSS_QUICK[q] : doubles ? TOSS_MS.doubles : TOSS_MS.plain) - serverNow();
     if (left <= 0) return;
     const sum = hit.e.dice.reduce((a, b) => a + b, 0);
-    const toss: TossNow = { key: hit.id, values: hit.e.dice, at: hit.at, seat: hit.e.p, sum: hit.e.steps === sum ? `${sum}` : `${sum} → ${hit.e.steps}`, doubles };
+    const toss: TossNow = { key: hit.id, values: hit.e.dice, at: hit.at, seat: hit.e.p, sum: hit.e.steps === sum ? `${sum}` : `${sum} → ${hit.e.steps}`, doubles, ...(q ? { rate: BEAT.dice / beatsOf(q).dice } : {}) };
     stage.toss = toss;
     const id = window.setTimeout(() => {
       if (stage.toss === toss) stage.toss = null;
@@ -389,7 +392,8 @@ function useOthersDraw(v: RoomView, on: boolean) {
     const f = v.feed[i];
     if (f.t === "game" && f.e.t === "card") hit = { id: f.id, at: f.at, e: f.e };
   }
-  const theirs = on && hit && v.you.seats.length > 0 && !v.you.seats.includes(hit.e.p) ? hit : null;
+  // (in fast forward there'd be no reading it: it's in the log)
+  const theirs = on && !v.hurry && hit && v.you.seats.length > 0 && !v.you.seats.includes(hit.e.p) ? hit : null;
   const key = theirs?.id ?? null;
   useEffect(() => {
     if (!theirs) return;
@@ -664,7 +668,7 @@ export function Board({
     // (whose turn it is is where the camera goes: in on them as the turn passes, and back. Not under a
     // test robot, whose tests measure a map at rest, unless a test asks for it)
     turnPush: zoomable && (!navigator.webdriver || (window as unknown as { __turnPush?: boolean }).__turnPush) ? TURN_PUSH.by : 0,
-    look: zoomable ? (tapped ? { at: tapped.spaces[0], key: tapped.key, push: ZOOM.m } : (builtHere(v) ?? bigRentHere(v))) : null,
+    look: zoomable ? (tapped ? { at: tapped.spaces[0], key: tapped.key, push: ZOOM.m } : (builtHere(v) ?? (isles3d ? boughtHere(v) : null) ?? bigRentHere(v))) : null,
     // (the space a question is about, above the play window: at the middle size at least, so the map can
     // go to it whichever side of the board it's on)
     aim: ending ? { at: s.ps[finale!]?.pos ?? 0, key: "finale", push: big ? FINALE.far : FINALE.zoom, mine: true, r: TOKEN_R } : zoomable && asked?.look ? { at: asked.spaces[0], key: asked.key, push: ZOOM.m, mine: v.you.seats.includes(asked.who) } : zoomable && under ? { at: feast[0], key: `year${eve.m.at}`, push: w3d ? ZOOM.l : ZOOM.m, mine: false, r: YEAR.r } : null,
@@ -949,10 +953,6 @@ export function setMapSize(size: MapSize) {
 
 const nextSize = (size: MapSize): MapSize => MAP_SIZES[(MAP_SIZES.indexOf(size) + 1) % MAP_SIZES.length];
 
-/**
- * The map's size, in the board's top right corner (clear of the round board at its smallest): a tap
- * makes it bigger, and from the largest back to the whole board. Its three marks say which size it is.
- */
 /** The city this device's own team built on a moment ago (its map looks at it as it comes up), or null. */
 function builtHere(v: RoomView): { at: number; key: string } | null {
   for (let i = v.feed.length - 1; i >= 0; i--) {
@@ -964,6 +964,29 @@ function builtHere(v: RoomView): { at: number; key: string } | null {
   return null;
 }
 
+/** How close the map goes to the island of a city just bought, and for how long (ms): over to it, its landmark up
+ * (world3d/isles.ts GROW), a look. */
+const NEW_CITY = { zoom: 5.4, ms: 2000 };
+/**
+ * The city this device's own team has just bought: the map goes in on its island, where the landmark springs up
+ * (world3d/isles.ts), then back to the team on turn. Null for anything older, or anybody else's.
+ */
+function boughtHere(v: RoomView): { at: number; key: string; spot: [number, number]; push: number; ms: number } | null {
+  for (let i = v.feed.length - 1; i >= 0; i--) {
+    const f = v.feed[i];
+    if (serverNow() - f.at > 2400) return null;
+    if (f.t !== "game" || (f.e.t !== "buy" && f.e.t !== "auction")) continue;
+    const who = f.e.t === "buy" ? f.e.p : f.e.winner;
+    const spot = stage.plates?.[CITY_AT[f.e.at]?.id ?? ""];
+    return who !== null && v.you.seats.includes(who) && spot ? { at: f.e.at, key: `b${f.id}`, spot, push: NEW_CITY.zoom, ms: NEW_CITY.ms } : null;
+  }
+  return null;
+}
+
+/**
+ * The map's size, in the board's top right corner (clear of the round board at its smallest): a tap
+ * makes it bigger, and from the largest back to the whole board. Its three marks say which size it is.
+ */
 function MapSizeButton({ size, onPick }: { size: MapSize; onPick: (s: MapSize) => void }) {
   const now = t(`map_${size}` as Key);
   const label = size === "l" ? t("mapWhole", { size: now }) : t("mapBigger", { size: now });

@@ -1,6 +1,6 @@
 import { Shuffle } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { sliceLabel, type Slice } from "../../data/wheel";
 import { hitsOf } from "../../data/wheelNight";
 import { AV_COLORS, seatColor } from "../../account/Avatar";
@@ -17,9 +17,10 @@ import { WheelPulse } from "../../games/wheelUi";
 import { GAME_BY_ID } from "../../games/registry";
 import { Sheet } from "../../components/Sheet";
 import { UI } from "../../i18n";
-import type { WheelSliceView, WheelView } from "../../shared/protocol";
+import type { SeatView, WheelSliceView, WheelView } from "../../shared/protocol";
 import { usePenaltyText, useStore } from "../../store";
-import { NetFrame } from "../NetFrame";
+import { first } from "../names";
+import { NetFrame, useFrame } from "../NetFrame";
 import { SeatFace } from "../People";
 import { usePlayers } from "../players";
 import { useRoom } from "../RoomContext";
@@ -94,8 +95,11 @@ export function NetWheel({ v, onLeave }: { v: WheelView; onLeave: () => void }) 
   const asks = !!v.due && !noThanks && v.phase === "spin" && !w.close;
 
   // 被抽中几次: by everybody over the wheel, and at a landing whom it is for
-  const mates: Mate[] = players.map((s) => ({ id: s.id, name: s.name, n: hitsOf(v.had?.[s.id]), color: AV_COLORS[seatColor(s)], face: (mood) => <Sitter seat={s} mood={s.on ? mood : "sleep"} later /> }));
+  const mates: Mate[] = players.map((s) => ({ id: s.id, name: s.name, n: hitsOf(v.had?.[s.id]), color: AV_COLORS[seatColor(s)], away: !s.on, face: (mood) => <Sitter seat={s} mood={s.on ? mood : "sleep"} later /> }));
   const hit = useHit(v, w, players);
+  // 掉线: whose phone is gone. Their turn comes all the same, and the wheel turns for them (shared/engine/games/wheel.ts)
+  const off = (id: string) => players.some((p) => p.id === id && !p.on);
+  const gone = useGone(players, me);
 
   // 结束: the show, and the night's summary, on every screen at once
   const ended = v.phase === "end" ? (v.over ?? null) : null;
@@ -110,8 +114,8 @@ export function NetWheel({ v, onLeave }: { v: WheelView; onLeave: () => void }) 
   const rules = (
     <p>
       {zh
-        ? "轮到谁谁转：用手指甩转盘，或者点按钮（按住能蓄力）。转盘在每部手机上一起转，指针停在哪一格就照那一格做，然后自动轮到下一个。主人点转盘下面那一行，可以换一套转盘、自己写每一格，或者选「大家来写」：每个人用自己的手机往转盘里塞一格，转到了才知道是谁塞的。也可以让转盘再转一次，点名谁来做。每个人被抽中了几次，头像下面看得到；玩够了，主人点「结束」，看今晚的总结。"
-        : "Whoever's turn it is spins: fling the wheel, or tap the button (hold it to wind up). It turns on every phone at once. Do what the slice under the pointer says; then it's the next person's turn. The host can tap the line under the wheel to swap wheels, write the slices, or have everyone put one in from their own phone: whose it was comes out when the wheel stops on it. A second spin can also pick who does it. Under everyone's face is how often the wheel has picked them; when you've had enough, the host taps End and it sums up the night."}
+        ? "轮到谁谁转：用手指甩转盘，或者点按钮（按住能蓄力）。转盘在每部手机上一起转，指针停在哪一格就照那一格做，然后自动轮到下一个。主人点转盘下面那一行，可以换一套转盘、自己写每一格，或者选「大家来写」：每个人用自己的手机往转盘里塞一格，转到了才知道是谁塞的。也可以让转盘再转一次，点名谁来做。每个人被抽中了几次，头像下面看得到；玩够了，主人点「结束」，看今晚的总结。掉线躲不掉：转盘替 TA 转，在 TA 回来之前，被抽中的机会是别人的两倍。点一个人的头像，可以发起投票，过半数同意就请 TA 离席。"
+        : "Whoever's turn it is spins: fling the wheel, or tap the button (hold it to wind up). It turns on every phone at once. Do what the slice under the pointer says; then it's the next person's turn. The host can tap the line under the wheel to swap wheels, write the slices, or have everyone put one in from their own phone: whose it was comes out when the wheel stops on it. A second spin can also pick who does it. Under everyone's face is how often the wheel has picked them; when you've had enough, the host taps End and it sums up the night. A phone that drops is no way out: the wheel spins for them, and until they're back they're twice as likely to be picked. Tap a face to start a vote: if more than half agree, they leave the table."}
     </p>
   );
 
@@ -127,7 +131,7 @@ export function NetWheel({ v, onLeave }: { v: WheelView; onLeave: () => void }) 
           }
         />
       ) : (
-        <Crew people={mates} turn={v.turn} me={me} hold={w.close || pens.length > 0} lang={lang} onHit={() => sound && wheelSfx.pop()} />
+        <Everybody people={mates} turn={v.turn} me={me} hold={w.close || pens.length > 0} lang={lang} onHit={() => sound && wheelSfx.pop()} />
       )}
       <HitCall hit={hit} people={mates} lang={lang} />
       <WheelPulse color={tint} on={shown && v.phase === "result" && result?.id === "all" && !w.still} />
@@ -155,6 +159,8 @@ export function NetWheel({ v, onLeave }: { v: WheelView; onLeave: () => void }) 
             <WheelToast key="nudge">{zh ? "再用力一点" : "Harder than that"}</WheelToast>
           ) : onItsWay ? (
             <WheelToast key="way">{zh ? "下一轮就在转盘上" : "On the wheel from the next turn"}</WheelToast>
+          ) : gone && !w.close && !write && !ended ? (
+            <WheelToast key={`gone-${gone}`}>{zh ? `${first(nameOf(gone))}掉线了，更容易被抽中` : `${nameOf(gone)}'s phone dropped: picked more often now`}</WheelToast>
           ) : null}
         </AnimatePresence>
       </WheelStage>
@@ -227,6 +233,10 @@ export function NetWheel({ v, onLeave }: { v: WheelView; onLeave: () => void }) 
             <GoButton wheel={w.wheel} sound={sound} disabled={!mySpin || w.moving} onGo={(speed) => w.wheel.fling(speed, performance.now())}>
               <span className="wheel-go-say">{v.again ? (zh ? "再转一次！" : "Spin again!") : zh ? "轮到你，转！" : "Your turn: spin!"}</span>
             </GoButton>
+          ) : off(v.turn) ? (
+            <Waiting>
+              {v.extra ? (zh ? `${first(nameOf(v.turn))}掉线了，加转一把` : `${nameOf(v.turn)}'s phone dropped: an extra spin`) : zh ? `${first(nameOf(v.turn))}掉线了，转盘替 TA 转` : `${nameOf(v.turn)}'s phone dropped: the wheel spins for them`}
+            </Waiting>
           ) : (
             <Waiting>{zh ? `等 ${nameOf(v.turn)} 转` : `Waiting for ${nameOf(v.turn)} to spin`}</Waiting>
           )}
@@ -247,9 +257,9 @@ export function NetWheel({ v, onLeave }: { v: WheelView; onLeave: () => void }) 
             foot={
               doer === me || canAct ? (
                 <div className="wheel-card-ways">
-                  {doer === me && (
+                  {(doer === me || (isHost && off(doer))) && (
                     <button type="button" className="btn btn-penalty btn-lg" onClick={() => g("pass")}>
-                      {ui("pass")}
+                      {doer === me ? ui("pass") : zh ? "TA 认罚" : "They pay"}
                     </button>
                   )}
                   <button type="button" className="btn btn-jade btn-lg" onClick={() => g("done")}>
@@ -316,6 +326,50 @@ export function NetWheel({ v, onLeave }: { v: WheelView; onLeave: () => void }) 
       <SendSheet open={keeping} onClose={() => setKeeping(false)} gel={GAME_BY_ID.wheel.gel} slices={v.slices as Slice[]} tonight={tonight} />
     </NetFrame>
   );
+}
+
+/** Everybody over the wheel, each a tap away from who they are (and, for whoever has gone, from the vote on whether they should leave). */
+function Everybody(props: Parameters<typeof Crew>[0]) {
+  const { room } = useRoom();
+  const { openPerson, openDress } = useFrame();
+  return (
+    <Crew
+      {...props}
+      onTap={(id) => {
+        const seat = room?.seats.find((s) => s.id === id);
+        if (id === props.me) openDress();
+        else if (seat) openPerson(seat);
+      }}
+    />
+  );
+}
+
+/** A phone is often back within a moment: only then it has dropped. And it's said once, for this long. */
+const GONE_AFTER = 3000;
+const GONE_SAID = 4200;
+/** Whose phone has just dropped, for everyone to hear what that means for them. */
+function useGone(players: readonly SeatView[], me: string): string | null {
+  const [gone, setGone] = useState<string | null>(null);
+  const off = players.filter((p) => !p.on && p.id !== me).map((p) => p.id).join();
+  const known = useRef<string[] | null>(null);
+  useEffect(() => {
+    const now = off ? off.split(",") : [];
+    // (whoever had dropped before this phone came in is old news)
+    known.current = known.current?.filter((id) => now.includes(id)) ?? now;
+    if (now.every((id) => known.current!.includes(id))) return;
+    const id = window.setTimeout(() => {
+      const fresh = now.filter((x) => !known.current!.includes(x));
+      known.current = now;
+      if (fresh.length) setGone(fresh[fresh.length - 1]);
+    }, GONE_AFTER);
+    return () => window.clearTimeout(id);
+  }, [off]);
+  useEffect(() => {
+    if (!gone) return;
+    const id = window.setTimeout(() => setGone(null), GONE_SAID);
+    return () => window.clearTimeout(id);
+  }, [gone]);
+  return gone && off.split(",").includes(gone) ? gone : null;
 }
 
 /** 大家来写, under the disc with everyone's name: what this phone puts in, then who the table still waits for. */

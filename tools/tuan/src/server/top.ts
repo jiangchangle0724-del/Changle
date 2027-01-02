@@ -7,6 +7,7 @@ import { isAway } from "../engine/away";
 import { AHEAD, BEST, BEST_DAYS, BEST_LEAST, EACH_DAY, KEPT_SPOTS, MEMBER_DAYS, PLACES, SPOTS, spotOn, topDays, type AdPlace, type Spot, type Taken } from "../engine/top";
 import { dayAfter, vancouverDay, vancouverTime } from "../engine/time";
 import type { Shop, ShopKind } from "../engine/types";
+import { anew } from "./standing";
 import { goodsOf, HAD } from "./store";
 import type { Who } from "./who";
 
@@ -57,6 +58,7 @@ export async function countBest(db: D1Database, now: number, hourly = false): Pr
     .all<Row>();
   const goods = results.map((row) => ({ shop: text(row.shop), name: text(row.name), buyers: num(row.buyers) }));
   await db.prepare("INSERT INTO top_best (id, at, goods) VALUES (1, ?1, ?2) ON CONFLICT(id) DO UPDATE SET at = excluded.at, goods = excluded.goods").bind(now, JSON.stringify(goods)).run();
+  await anew(db, "home");
 }
 
 /** The front as it stands: the best sellers that can be had, and today's promoted ones in the order they were put there (each phone puts them in an order of its own). What a shop on its days off (休息几天) sells any day waits until it's back. */
@@ -206,6 +208,7 @@ export async function putUp(db: D1Database, shop: Shop, who: Who, place: AdPlace
     if (!done) done = !!(await db.prepare(`SELECT 1 FROM ${promos} WHERE day = ?1 AND offer_id = ?2 AND name = ?3`).bind(day, offerId, name).first());
     (done ? got : full).push(day);
   }
+  if (got.length && place === "home") await anew(db, "home");
   return { got, full };
 }
 
@@ -222,6 +225,7 @@ export async function expireTop(db: D1Database, now: number): Promise<void> {
 /** Taken down, from today on (what has been stays, for the numbers). */
 export async function takeDown(db: D1Database, shop: Shop, place: AdPlace, offerId: string, name: string, days: readonly string[], now: number): Promise<void> {
   await db.prepare(`DELETE FROM ${KEPT[place].up} WHERE shop_id = ?1 AND offer_id = ?2 AND name = ?3 AND day >= ?4 AND day IN (SELECT value FROM json_each(?5))`).bind(shop.id, offerId, name, vancouverDay(now), JSON.stringify(days.slice(0, AHEAD))).run();
+  if (place === "home") await anew(db, "home");
 }
 
 /** One of a promoted good's own: of its options the first with a photo. */

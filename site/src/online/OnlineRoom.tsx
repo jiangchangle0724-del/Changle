@@ -20,6 +20,7 @@ import { isTv } from "./onTv";
 import { SoundElsewhere } from "./SoundElsewhere";
 import { Shouts } from "./table/Shouts";
 import { TablePage } from "./table/TablePage";
+import { Vote } from "./vote/Vote";
 import { ScreenGuard } from "../components/ScreenGuard";
 import { PageLoading } from "../games/GameLoading";
 import { siteNotice } from "../lib/api";
@@ -134,7 +135,7 @@ function Stage({ create, name, plays, onSeat, onExit, onRejoin, onForget }: { on
   if (stopped?.kind === "error" && !(stopped.code === "exists" && create)) {
     if (stopped.code === "no-room") return <NoTable code={code} onBack={onExit} />;
     const [title, line] = {
-      kicked: [zh ? "主人请你先离席" : "The host asked you to step away", zh ? "想回来，重新入座就行" : "You can sit down again"],
+      kicked: [stopped.voted ? (zh ? "大家投了票，请你先离席" : "The table voted, and asks you to step away") : zh ? "主人请你先离席" : "The host asked you to step away", zh ? "想回来，重新入座就行" : "You can sit down again"],
       full: [zh ? "坐满了" : "This table is full", ui("errFull")],
       exists: [zh ? "这个桌号有人用了" : "That code is taken", zh ? "这个桌号刚被别人用了，换一个再开。" : "That code was just taken. Try again."],
       paused: [zh ? "先歇一会儿" : "Closed for a while", zh ? "changle 暂停中，过一会儿再来。" : "changle is closed for now. Come back in a while."],
@@ -216,6 +217,7 @@ function Stage({ create, name, plays, onSeat, onExit, onRejoin, onForget }: { on
             <EvePhone />
           </Suspense>
         )}
+        {!mirrored && <Vote />}
         <ToastLayer />
         {played.current && (
           <Suspense fallback={null}>

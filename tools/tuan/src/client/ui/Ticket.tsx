@@ -14,9 +14,10 @@ import { photoUrl } from "../api";
 import { orderGoing } from "../going";
 import { clockSpan, dayText, inWeChat, type Key, pickupStage, slotDayWords, t } from "../i18n";
 import { nowish } from "../now";
-import { Copyable, CopyButton, IconCalendar, IconNext, IconPin, IconTalk, Lines, brandStyle, initial, money, svg } from "./common";
+import { Copyable, CopyButton, IconNext, IconPin, IconTalk, Lines, brandStyle, initial, money, svg } from "./common";
 import { QR_OPTIONS, qrPath } from "./qr";
 import { IconParcel, IconVan } from "./Slip";
+import { ToCalendar } from "./ToCalendar";
 
 type How = "pickup" | "delivery" | "post";
 type Booked = { at: number; end: number } | null | undefined;
@@ -171,10 +172,7 @@ export function ThereAndThen({ place, ics, bell, children }: { /** what a map ca
     <div class="book-acts" data-n={n}>
       {bell}
       {then && (
-        <a class="btn btn-quiet" href={ics}>
-          <IconCalendar />
-          {t("opensCalendar")}
-        </a>
+        <ToCalendar class="btn btn-quiet" ics={ics} />
       )}
       {place && <Directions place={place} />}
       {children}

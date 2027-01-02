@@ -159,7 +159,7 @@ export function Board({
       {show?.flights.map((f) => <Flight key={f.key} i={f.i} team={f.team} />)}
       {show?.bubble && <Bubble key={show.bubble.i} i={show.bubble.i} line={show.bubble.line} zh={zh} />}
       {show?.streak && <Streak key={show.streak.key} n={show.streak.n} i={show.streak.i} team={show.streak.team} zh={zh} />}
-      {show?.title && <Title words={words} first={first} night={night} coop={show.title.coop} zh={zh} />}
+      {show?.title && <Title words={words} first={first} night={night} zh={zh} {...show.title} />}
     </div>
   );
 }

@@ -661,6 +661,49 @@ html:has(.game) {
 .tab-ask {
   font: 700 2rem/1 var(--ui);
 }
+/* A computer's turn: pressed, the computers' turns go by in a moment (ui/Hud.tsx Dock). */
+.tab-play.fast {
+  cursor: pointer;
+  transition: transform 0.12s var(--ease-out);
+}
+.tab-play.fast:active {
+  transform: scale(0.93);
+}
+.fast-pill {
+  position: absolute;
+  z-index: 2;
+  bottom: -6px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 11px 4px 8px;
+  border-radius: 999px;
+  background: #3b3478;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 0 0 3px #14112e;
+  color: var(--moon);
+  font: 700 0.78rem/1.2 var(--font);
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+.tab-play.fast.on .fast-pill {
+  background: linear-gradient(#ffdf8e, var(--gold));
+  color: #2b1c00;
+}
+.tab-play.fast.on .face-ring::after {
+  background: conic-gradient(from 0deg, transparent 20%, var(--gold) 85%, #fff3cf);
+  animation-duration: 0.5s;
+}
+.fast.on .fast-pill .ico {
+  animation: nudge 0.5s var(--ease-out) infinite alternate;
+}
+@keyframes nudge {
+  to {
+    transform: translateX(2px);
+  }
+}
 
 /* ---------- the card with a question ---------- */
 .playwin {
@@ -1302,12 +1345,23 @@ html:has(.game) {
   min-height: 54px;
   padding-inline: 6px;
 }
+.bids .bid-pass {
+  grid-column: 1 / -1;
+  min-height: 48px;
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.16);
+}
 /* (several teams on this phone: a row each, its face at the front, all of them in reach at once) */
 .bids.shared {
-  grid-template-columns: auto repeat(3, minmax(0, 1fr));
+  grid-template-columns: auto repeat(3, minmax(0, 1fr)) 46px;
 }
 .bids.shared .btn {
   min-height: 46px;
+}
+.bids.shared .bid-pass {
+  grid-column: auto;
+  display: grid;
+  place-items: center;
+  padding: 0;
 }
 /* (ten scores in two rows of five, all of them in reach) */
 .playwin .decide > .choices.grid5 {
@@ -1518,6 +1572,20 @@ html:has(.game) {
     animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.4);
   }
   100% {
+    opacity: 0;
+    transform: translate(-34%, -92%) rotate(-14deg) scale(0.22);
+  }
+}
+/* (the turn has passed: up into the passport now, out of the next team's way) */
+.postcard.away {
+  animation: postcard-away 0.3s cubic-bezier(0.6, 0, 0.9, 0.4) both;
+}
+@keyframes postcard-away {
+  from {
+    opacity: 1;
+    transform: rotate(-1.8deg);
+  }
+  to {
     opacity: 0;
     transform: translate(-34%, -92%) rotate(-14deg) scale(0.22);
   }

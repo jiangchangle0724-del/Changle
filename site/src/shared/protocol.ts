@@ -35,6 +35,7 @@ import type { Feel, Style } from "./loud";
 import type { Hat } from "./looks";
 import type { Season } from "./season";
 import type { EveHas, EveSong, EveStep, EveView } from "./eve";
+import type { VoteView } from "./vote";
 
 export const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 export const CODE_RE = /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{4}$/;
@@ -121,7 +122,31 @@ export type SpinScope = "lobby" | "truth" | "wheel";
 /** `c`: the seat's own colour, by number (shared/looks.ts); nobody else at the table has it. `h`: what their 团子 wears. */
 /** `want`: the game they'd like next (in the lobby, over their head). */
 /** `feel`: the mood they've put on, until when (server time): shared/loud.ts, FEELS. */
-export type SeatView = { id: string; name: string; on: boolean; uid?: string; av?: number; ac?: number; fg?: number; fr?: string; watch?: boolean; c?: number; h?: Hat; want?: GameId; feel?: { f: Feel; until: number } };
+/** `quiet`: 禁言, the host keeps them quiet: nothing of NOISE gets out of their phone. They play on all the same. */
+export type SeatView = { id: string; name: string; on: boolean; uid?: string; av?: number; ac?: number; fg?: number; fr?: string; watch?: boolean; c?: number; h?: Hat; want?: GameId; feel?: { f: Feel; until: number }; quiet?: true };
+
+/** What the host can turn off for everybody at the table: 弹幕 (`say`), and sounds, 搞怪配音 with them (`sound`). */
+export const OFFS = ["say", "sound"] as const;
+export type Off = Partial<Record<(typeof OFFS)[number], true>>;
+/** What somebody does at a table that is only noise. A mood can always be taken off. */
+export const NOISE = ["react", "loud", "sound", "feel", "fire", "spark", "poke"] as const;
+export const isNoise = (a: Action) => (NOISE as readonly string[]).includes(a.a) && !(a.a === "feel" && a.f === null);
+/**
+ * The same among a game's own moves (`game.move`): its 弹幕 (`say`), its sounds (`sound`), and what is thrown about for fun. The host can turn the
+ * first two off, and keep one person from all three. A new one in any game goes in here: the rooms server and every phone go by it.
+ */
+export const GAME_NOISE: Readonly<Record<string, keyof Off | "fun" | undefined>> = {
+  "dj.say": "say",
+  "dj.sfx": "sound",
+  "dj.pad": "sound",
+  "dj.toss": "fun",
+  "dj.cheer": "fun",
+  "dj.fire": "fun",
+  "dj.cold": "fun",
+  "drama.say": "say",
+  "drama.toss": "fun",
+  "superlatives.throw": "fun",
+};
 
 export type Fx =
   | "start"
@@ -221,6 +246,8 @@ export type RoomEvent =
   | { k: "spark"; pid: string; x: number; y: number; w?: Throw }
   /** 拍一拍: `by` tapped `pid` on the head */
   | { k: "poke"; by: string; pid: string }
+  /** never sent: somebody tried to make some noise on a phone kept quiet (SeatView.quiet), or a kind the host has turned `off` (online/shh.ts) */
+  | { k: "shh"; off?: keyof Off }
   /** `pid` has 叫人 open on their phone, or has closed it */
   | { k: "call"; pid: string; on: boolean }
   /** the host's hand on the lazy Susan: the game nearest the front, how far past it the table is (dishes) and how fast it turns (dishes a second) */
@@ -228,7 +255,12 @@ export type RoomEvent =
   /** in the lobby `by` is the host, or whoever said 想玩: the table turns to their game by itself */
   | { k: "spin"; scope: SpinScope; by: string; index: number; delta: number; duration: number }
   | { k: "join"; pid: string }
-  | { k: "left"; pid: string }
+  /** `voted`: the table voted for it (shared/vote.ts) */
+  | { k: "left"; pid: string; voted?: true }
+  /** 投票请离桌: `by` asks the table whether `pid` should leave it (RoomView.vote has how it stands)... */
+  | { k: "vote"; pid: string; by: string }
+  /** ...and they stay: not enough people wanted them gone, or (`back`) their phone has come back meanwhile */
+  | { k: "stays"; pid: string; back?: true }
   /** 报数 is over, and everyone is where they really sit (RoomView.placed) */
   | { k: "seated" }
   | { k: "host"; pid: string }
@@ -884,14 +916,16 @@ export type WheelView = {
   revealAt: number;
   /** this spin, from which every phone works out the same turn (shared/wheelSpin.ts): where the disc was, how hard, and when (server time) */
   spin: { from: number; speed: number; at: number } | null;
-  /** the names on the disc's other side, in order, and their own spin (from 0) */
-  fate: { list: string[]; speed: number; at: number; why: "pick" | "doer" } | null;
+  /** the names on the disc's other side, in order, and their own spin (from 0). `wide`: how wide each is next to the others, when somebody's phone has dropped (left out: all the same) */
+  fate: { list: string[]; speed: number; at: number; why: "pick" | "doer"; wide?: number[] } | null;
   /** whose the card is, when a second spin picked someone other than the spinner */
   doer: string | null;
   /** who does what it says: the one who spun, or someone a second spin picks (the host sets it) */
   who: "self" | "fate";
   /** 再转一次: the same person spins again */
   again: boolean;
+  /** an extra turn: their phone has dropped, and until it is back they get more of them than anybody else */
+  extra?: true;
   prompt: T | null;
   promptKind: "truth" | "dare" | null;
   /** the truth and dare cards: 1 mild, 2 spicy (the host sets it) */
@@ -1878,8 +1912,17 @@ export type RoomView = {
   screens: number;
   /** there is a big screen (or a phone that is one), and nothing can be heard from any: the phones are silent all the same (online/oneSound.ts), and the host's says to go and tap it */
   mute?: boolean;
-  /** the host has turned 弹幕 and sounds off for now */
+  /** what the host has turned off for everybody. `hush`: both of them, for a page from before 2027-01-02 */
+  off?: Off;
   hush?: boolean;
+  /** to this phone alone: it is signed in to one of the site owner's accounts, so the table is its own whenever it likes (Action "takeHost") */
+  boss?: true;
+  /** to every other phone at the table: whom no host has a say over, and no vote sends off: the site owner */
+  above?: string[];
+  /** 投票请离桌 (shared/vote.ts): should somebody leave the table? `ballot`: what this phone has said in it. `spared`: whom nobody can ask about again yet, and until when */
+  vote?: VoteView;
+  ballot?: boolean;
+  spared?: Record<string, number>;
   /** 零点节目, on New Year's Eve (shared/eve.ts) */
   eve?: EveView;
   /** the evening so far; in the lobby only, and only once a game has been finished */
@@ -1906,11 +1949,18 @@ export type Action =
   | { a: "start"; game: GameId }
   | { a: "end" }
   | { a: "kick"; pid: string }
+  /** 投票请离桌: ask the table whether somebody should leave it; and what this phone says to vote number `n` */
+  | { a: "vote"; pid: string }
+  | { a: "ballot"; n: number; yes: boolean }
   /** just watch (or play again): yourself, or the host for anyone */
   | { a: "watch"; pid?: string; on: boolean }
   /** `hold`: the seat is kept for half a minute, in case it was a slip */
   | { a: "leave"; hold?: boolean }
   | { a: "makeHost"; pid: string }
+  /** the site owner, at a table somebody else has: it is his from now on (RoomView.boss) */
+  | { a: "takeHost" }
+  /** the host: 禁言, or not any more (SeatView.quiet) */
+  | { a: "quiet"; pid: string; on: boolean }
   /** the host: this is how the players really sit, clockwise as seen from above (every one of them; RoomView.placed) */
   | { a: "sit"; order: string[] }
   /** 报数: the host has the table count off, from themselves to the right (`on: false`: never mind) */
@@ -1931,8 +1981,8 @@ export type Action =
   | { a: "sound"; i: number }
   /** the mood their 团子 is in (null: as it was) */
   | { a: "feel"; f: Feel | null }
-  /** the host: no 弹幕 and no sounds for now (RoomView.hush) */
-  | { a: "hush"; on: boolean }
+  /** the host: no 弹幕, or no sounds, from anybody for now (RoomView.off). Without `what`, both: a page from before 2027-01-02 */
+  | { a: "hush"; on: boolean; what?: keyof Off }
   /** 放烟花, for somebody at the table (`pid`) or for all of it: between games only */
   | { a: "fire"; say: FireSay; pid?: string }
   | { a: "spark"; x: number; y: number; w?: Throw }
@@ -1995,7 +2045,8 @@ export type ServerMsg =
   | { t: "stroke"; op: StrokeOp }
   | { t: "strokes"; list: Stroke[] }
   | { t: "pong"; c: number; s: number }
-  | { t: "error"; code: ErrorCode }
+  /** `voted`, with "kicked": it was the table's vote */
+  | { t: "error"; code: ErrorCode; voted?: true }
   /** this phone is a seat that dropped (its name or account): say hello again as that seat (RoomEngine.claim) */
   | { t: "adopt"; pid: string }
   /** to a big screen nobody is sitting at: someone at another table scanned it, so it shows that table from now on */

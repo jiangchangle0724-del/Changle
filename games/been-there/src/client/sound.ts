@@ -230,6 +230,16 @@ function bell(freq: number, o: { at?: number; vol?: number; dur?: number } = {})
     tone(freq * m, (o.dur ?? 1.6) / Math.pow(m, 0.3), { at: o.at, vol: (o.vol ?? 0.08) * g });
 }
 
+/** A marimba's bar: a round note that's gone in a moment, and the knock of the mallet two octaves up. */
+function bar(freq: number, o: { at?: number; vol?: number; dur?: number } = {}) {
+  tone(freq, o.dur ?? 0.24, { at: o.at, vol: o.vol ?? 0.07 });
+  tone(freq * 4, 0.05, { at: o.at, vol: (o.vol ?? 0.07) * 0.3 });
+}
+
+/** The five notes a walk goes up, space by space: F's own, as the theme's (scripts/music/score.mjs), so they
+ * never sound wrong over it. */
+const LADDER = [349.2, 392, 440, 523.3, 587.3, 698.5, 784, 880, 1046.5, 1174.7, 1396.9, 1568, 1760];
+
 /** Noise that rises and falls: water, waves, wind, a crowd. */
 function swell(dur: number, o: { at?: number; vol?: number; type?: BiquadFilterType; freq?: number; q?: number; sweep?: number } = {}) {
   if (off() || !ctx || ctx.state !== "running") return;
@@ -638,10 +648,21 @@ export const sfx = {
     burst(0.03, { type: "bandpass", freq: 2600, q: 3, vol: 0.14 });
     burst(0.05, { type: "lowpass", freq: 500, vol: 0.12, at: 0.02 });
   },
-  /** A token's step on the board: a soft wooden tick. */
-  step: () => {
-    burst(0.025, { type: "bandpass", freq: 1500, q: 6, vol: 0.06 });
-    tone(620, 0.05, { type: "triangle", vol: 0.025 });
+  /** A token's step on the board: a soft wooden tick, and a note, each space's (`n`, from 1) a step up from the
+   * last one's: how far a throw goes is heard, and the last of it (`last`) rings home. */
+  step: (n = 1, last = false) => {
+    burst(0.025, { type: "bandpass", freq: 1500, q: 6, vol: 0.05 });
+    if (!last) return bar(LADDER[Math.min(n, LADDER.length) - 1], { vol: 0.055 });
+    const home = n <= 5 ? 698.5 : 1396.9;
+    bar(home, { vol: 0.07, dur: 0.5 });
+    bar(home * 0.75, { vol: 0.045, dur: 0.5 });
+  },
+  /** A city bought: its landmark springs up on its island (world3d/isles.ts GROW), a pop and a little run up to a ring. */
+  grow: (at = 0) => {
+    burst(0.07, { type: "lowpass", freq: 520, vol: 0.13, at });
+    tone(180, 0.16, { vol: 0.12, slide: 420, at });
+    [698.5, 880, 1046.5, 1396.9].forEach((f, i) => bar(f, { at: at + 0.1 + i * 0.075, vol: 0.06, dur: 0.34 }));
+    bell(1396.9, { at: at + 0.42, vol: 0.035, dur: 1 });
   },
   /** A token landing: a thud with a little ring. */
   land: () => {

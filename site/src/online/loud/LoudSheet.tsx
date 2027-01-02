@@ -11,6 +11,7 @@ import { useStore } from "../../store";
 import { Art } from "../../ui/Art";
 import { Switch } from "../../ui/Switch";
 import { onTv } from "../onTv";
+import { useMay } from "../may";
 import { useRoom } from "../RoomContext";
 import { useFeel } from "../table/feel";
 import { Sitter } from "../table/Sitter";
@@ -59,6 +60,7 @@ export default function LoudSheet({ open, onClose, at }: { open: boolean; onClos
   const mine = room?.seats.find((s) => s.id === me);
   const feel = useFeel(mine?.feel);
   const field = useRef<HTMLInputElement>(null);
+  const may = useMay();
   useEffect(() => {
     if (open && at) setTab(at);
   }, [open, at]);
@@ -81,7 +83,8 @@ export default function LoudSheet({ open, onClose, at }: { open: boolean; onClos
   }, [sent]);
   if (!room || !mine) return null;
   const tv = onTv(room);
-  const off = !!room.hush;
+  /** what this tab's keys do goes nowhere now: nobody's does, or this phone's alone doesn't */
+  const off = tab === "feel" ? may.quiet : tab === "say" ? !may.say : !may.sound;
 
   /** `noise`: it is only to be heard, and a TV that can't be heard yet has none of it */
   const did = (what: string, ms: number, noise = false) => {
@@ -112,6 +115,7 @@ export default function LoudSheet({ open, onClose, at }: { open: boolean; onClos
     }
   };
   const wear = (f: Feel) => {
+    if (off) return;
     haptic(14);
     act({ a: "feel", f: feel === f ? null : f });
   };
@@ -124,7 +128,7 @@ export default function LoudSheet({ open, onClose, at }: { open: boolean; onClos
 
   return (
     <Sheet open={open} onClose={onClose} title={booth ? (zh ? "心情" : "Mood") : zh ? "闹一闹" : "Make some noise"}>
-      <div className="ld" data-off={(off && tab !== "feel") || undefined}>
+      <div className="ld" data-off={off || undefined}>
         <div className="ld-tabs" role="tablist" hidden={booth}>
           {TABS.map((x) => (
             <button key={x.id} type="button" role="tab" aria-selected={tab === x.id} onClick={() => (sfx.tap(), setTab(x.id))}>
@@ -135,7 +139,27 @@ export default function LoudSheet({ open, onClose, at }: { open: boolean; onClos
           ))}
         </div>
 
-        {off && tab !== "feel" && !isHost && <p className="ld-off">{zh ? "主人先关掉了弹幕和音效，心情还能换" : "The host has turned lines and sounds off for now. Moods still work"}</p>}
+        {/* (the host's: in the same place on every tab, for the sounds are a long list) */}
+        {isHost && tab === "say" && (
+          <Switch block on={!may.off.say} onChange={(on) => act({ a: "hush", what: "say", on: !on })}>
+            {zh ? "大家能发弹幕" : "Everyone can send lines"}
+          </Switch>
+        )}
+        {isHost && (tab === "voice" || tab === "sound") && (
+          <Switch block on={!may.off.sound} onChange={(on) => act({ a: "hush", what: "sound", on: !on })}>
+            {zh ? "大家能放音效和搞怪配音" : "Everyone can play sounds and silly voices"}
+          </Switch>
+        )}
+
+        {off && !isHost && (
+          <p className="ld-off" role="status">
+            {may.quiet
+              ? zh ? "主人让你先安静一下，游戏照样玩" : "The host has muted you for now. The games go on as usual"
+              : tab === "say"
+                ? zh ? "主人先关掉了弹幕" : "The host has turned lines off for now"
+                : zh ? "主人先关掉了音效和搞怪配音" : "The host has turned sounds and silly voices off for now"}
+          </p>
+        )}
 
         {tab === "say" && (
           <>
@@ -230,7 +254,7 @@ export default function LoudSheet({ open, onClose, at }: { open: boolean; onClos
           <>
             <div className="ld-feels" role="radiogroup" aria-label={zh ? "心情" : "Mood"}>
               {FEELS.map((f) => (
-                <button key={f} type="button" role="radio" aria-checked={feel === f} onClick={() => wear(f)}>
+                <button key={f} type="button" role="radio" aria-checked={feel === f} disabled={off} onClick={() => wear(f)}>
                   <Sitter seat={{ ...mine, feel: { f, until: Infinity } }} later />
                   <b>{FEEL_NAMES[f][lang]}</b>
                   <Tick />
@@ -243,13 +267,6 @@ export default function LoudSheet({ open, onClose, at }: { open: boolean; onClos
 
         {(tab === "voice" || tab === "sound") && !off && <Heard />}
 
-        {isHost && !booth && (
-          <div className="ld-host">
-            <Switch block on={!off} onChange={(on) => act({ a: "hush", on: !on })}>
-              {zh ? "大家能发弹幕和音效" : "Everyone can send lines and sounds"}
-            </Switch>
-          </div>
-        )}
         <p key={sent} className="ld-sent" role="status" data-on={!!sent || undefined}>
           {sent > 0 && (zh ? "上电视了" : "It's on the TV")}
         </p>
