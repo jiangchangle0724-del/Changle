@@ -14,6 +14,12 @@
 # a friend, or by the code on a picture (/p/), which is easier to scan the shorter it is
 /cidian/p/:five /g/in-all-seriousness/play?c=solo_:five&from=poster 302
 /cidian/:five /g/in-all-seriousness/play?c=solo_:five&from=friend 302
+# ... and 接头暗号 for one: tonight's case; or the one somebody sends, with how it went for them (src/party/passphrase/solo.ts
+# addressOf), by a link or by the code on a picture
+/case /g/passphrase/play?c=solo 302
+/case/ /g/passphrase/play?c=solo 302
+/case/p/:one /g/passphrase/play?c=solo_:one&from=poster 302
+/case/:one /g/passphrase/play?c=solo_:one&from=friend 302
 
 # The apps that run on their own Workers, asked for with something after a "?" and no slash before it:
 # /eat?from=wx from a post, ?fbclid=… added by Facebook, ?from=singlemessage by WeChat. Cloudflare gives

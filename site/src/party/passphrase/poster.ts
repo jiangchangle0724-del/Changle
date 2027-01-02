@@ -11,7 +11,7 @@ export type File25 = { lang: Lang; night?: boolean; words: string[]; owners: Own
 
 const W = 1080;
 const H = 1440;
-const load = (src: string) =>
+export const load = (src: string) =>
   new Promise<HTMLImageElement | null>((resolve) => {
     const im = new Image();
     im.onload = () => resolve(im);

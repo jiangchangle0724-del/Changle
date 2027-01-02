@@ -103,6 +103,15 @@ export const RADIO = {
   "streak-3": t("漂亮，一个接一个！", "Lovely! One after another!"),
   "streak-4": t("神了，这队长是读心术吧！", "Incredible! Is that captain a mind reader?"),
   "new-year": t("今晚跨年，注意烟花。", "It's New Year's Eve. Mind the fireworks."),
+  // (to somebody who plays alone: Solo.tsx)
+  "solo-go": t("今晚就靠你一个人了。", "You're on your own tonight. Good luck."),
+  "solo-next": t("新电报，听好了。", "New telegram. Listen closely."),
+  "solo-nextb": t("又来一封。", "Here comes another one."),
+  "solo-last": t("这是最后一封。", "This is the last one."),
+  "solo-again": t("还漏了人，我再说一遍。", "You missed somebody. I'll say it again."),
+  "solo-slow": t("不急，特工在窗帘后面喝茶。", "No rush. Our agents are having tea back there."),
+  "solo-slowb": t("再不敲，天都要亮了。", "Knock soon, or it'll be morning."),
+  "solo-ace": t("一扇都没敲错，邻居还在做梦。", "Not one wrong door. The neighbours are still dreaming."),
 } satisfies Record<string, T>;
 export type Radio = keyof typeof RADIO;
 
@@ -116,13 +125,13 @@ export function seedOf(words: readonly string[]): number {
   for (const c of words.join("|")) h = Math.imul(h ^ c.codePointAt(0)!, 16777619) >>> 0;
   return h;
 }
-const dice = (seed: number) => () => {
+export const dice = (seed: number) => () => {
   seed = (seed + 0x6d2b79f5) >>> 0;
   let x = Math.imul(seed ^ (seed >>> 15), 1 | seed);
   x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x;
   return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
 };
-function mixed<X>(list: readonly X[], rand: () => number): X[] {
+export function mixed<X>(list: readonly X[], rand: () => number): X[] {
   const a = [...list];
   for (let i = a.length - 1; i > 0; i--) {
     const j = Math.floor(rand() * (i + 1));
