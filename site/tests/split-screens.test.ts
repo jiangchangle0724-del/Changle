@@ -29,7 +29,7 @@ import { alongside, balances, convert, expensesOf, isRate, ITEM_NAME_MAX, itemPo
 import { abroad, amountOf, blankDraft, draftOf, draftProblem, extrasOf, extrasOver, mostPaid, paidOf, payersOf, payersProblem, payIn, rated, readInto, saying, shareBy, sharers, splitOf, withSaid, type Draft } from "../src/split/draft";
 import { readSentence } from "../src/split/sentence";
 import { brief, currencyName, dayBefore, decimalsOf, localDay, money, signedMoney, signOf, typed } from "../src/split/format";
-import { asAmountText, MAX_TERMS, press, totalOf, type Key } from "../src/split/input";
+import { asAmountText, keyed, MAX_TERMS, pickAmount, press, there, totalOf, type Key, type Typing } from "../src/split/input";
 import { inviteLink, inviteText, keyFrom, qrPath, viewKeyFrom, viewKeyOf, viewLink, viewText } from "../src/split/invite";
 import { fromLegacyHash, parse, pathOf } from "../src/router";
 import { applyChange, type Change, type Sent } from "../src/split/changes";
@@ -157,6 +157,61 @@ eq(asAmountText("$1 2a3", 2), "123", "anything that isn't a digit or the point i
 eq(asAmountText("1.2.3", 2), "1.23", "one point");
 eq(asAmountText("12.5", 0), "125", "no point for yen");
 eq(asAmountText("0012.345", 2), "12.34", "and the keypad's rules all the same");
+
+// ----- the keys on an amount that was there already (a receipt's, a saved expense's), or is picked -----
+{
+  // (one character a key: < deletes, _ is delete going on by itself, * taps the amount)
+  const on = (d: Typing, pressed: string, decimals: Decimals = 2) => [...pressed].reduce((x, k) => (k === "*" ? pickAmount(x, !x.pad?.picked) : keyed(x, (k === "<" || k === "_" ? "back" : k) as Key, decimals, k === "_")), d);
+  const reads = (d: Typing, pressed: string, decimals: Decimals = 2) => {
+    const x = on(d, pressed, decimals);
+    return x.terms ?? x.text;
+  };
+  const receipt = there({ text: "128.46" });
+  const hand = (text: string): Typing => ({ text });
+  eq(there(hand("")), { text: "" }, "nothing there is nothing there");
+  eq([reads(receipt, "1"), reads(receipt, "130.5"), reads(receipt, "0")], ["1", "130.5", "0"], "a receipt's amount, with its cents: a digit takes its place, and the next ones go on from that");
+  eq([reads(receipt, "."), reads(receipt, ".5")], ["0.", "0.5"], "so does the point, where it can't go on from it");
+  eq([reads(there(hand("86")), ".5"), reads(there(hand("86")), "9")], ["86.5", "9"], "on $86 said in a sentence the point goes on from it; a digit takes its place");
+  eq([reads(receipt, "<"), reads(receipt, "<9"), reads(receipt, "<<<<<<"), reads(receipt, "<<<<<<<5<")], ["128.4", "128.49", "", ""], "delete takes off its last digit as ever, down to nothing, and it stays gone");
+  eq([reads(receipt, "+"), reads(receipt, "+5"), on(receipt, "+5").text], ["128.46+", "128.46+5", "133.46"], "+ goes on from it");
+  eq([reads(receipt, "5<"), reads(receipt, "13<<"), reads(receipt, "13<<9"), on(receipt, "5<").pad], ["128.46", "128.46", "9", { there: true }], "typed over by a slip and deleted again: it is back, and as it was");
+  eq([reads(receipt, "13__"), reads(receipt, "13__<"), reads(receipt, "13___7<")], ["", "", ""], "delete held down empties it, and it stays empty");
+  eq([reads(receipt, "+<"), reads(receipt, "+<9"), reads(receipt, "+5<<9"), reads(receipt, "+5<<<")], ["128.46", "9", "9", "128.4"], "a + taken back: it is there as it was");
+  eq([reads(receipt, "*5"), reads(receipt, "*<"), reads(receipt, "*<<"), reads(receipt, "*<5<"), reads(receipt, "*+2"), reads(receipt, "**<")], ["5", "", "", "", "128.46+2", "128.4"], "picked: a digit takes its place, delete takes all of it for good, + goes on; let go again, it is as it was");
+  eq([reads(hand("86.4"), "*5"), reads(hand("86.4"), "*.5"), reads(hand("86.4"), "*5<"), reads(hand("86.4"), "**0"), reads(hand("86.4"), "*<")], ["5", "0.5", "86.4", "86.40", ""], "an amount typed here, picked: the same, and let go it is typed on");
+  eq(pickAmount(hand(""), true), { text: "" }, "there is nothing to pick before there is an amount");
+  const full = hand("86.40");
+  ok((["0", "5", "."] as Key[]).every((k) => keyed(full, k, 2) === full) && keyed(hand(""), "back", 2).text === "", "a digit after the cents of an amount typed here has nowhere to go: the very same draft comes back, for the screen to say so");
+  const empty = hand("");
+  ok(keyed(empty, "back", 2) === empty && keyed(empty, "+", 2) === empty && keyed(there(hand("3200")), ".", 0).text === "3200", "nor has delete or + on nothing, or the point in yen");
+  eq([reads(there(hand("1200")), "12000", 0), reads(there(hand("1200")), "12005", 0)], ["12000", "12005"], "typing over it what it already said is typing all the same: the next digit goes on");
+  const sum = there({ text: "20", terms: "12+8" });
+  eq([reads(sum, "+1"), reads(sum, "5"), reads(sum, "5<"), reads(sum, "<")], ["12+8+1", "5", "12+8", "12+"], "a sum that was there: the same, as the sum it is");
+  // what is typed here is as the keypad's own rules have it, whatever the keys; and wherever it starts, it always reads as an amount
+  const r = rng(20270101);
+  const all: Key[] = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "+", "back"];
+  let bad = "";
+  for (let i = 0; i < 4000 && !bad; i++) {
+    const decimals: Decimals = r() < 0.7 ? 2 : 0;
+    const starts = decimals ? ["128.46", "86", "0.05", "99999999.99"] : ["3200", "9999999999", "5"];
+    const given = r() < 0.5;
+    let x: Typing = given ? there({ text: starts[Math.floor(r() * starts.length)] }) : { text: "" };
+    let plain = "";
+    for (let j = 0; j < 14 && !bad; j++) {
+      const k = all[Math.floor(r() * all.length)];
+      if (given && r() < 0.15) x = pickAmount(x, !x.pad?.picked);
+      const next = keyed(x, k, decimals, r() < 0.3);
+      if (!given) plain = press(plain, k, decimals);
+      const now = next.terms ?? next.text;
+      if (!given && now !== plain) bad = `${plain} on the keypad, ${now} here`;
+      else if (!/^(\d*(\.\d{0,2})?)(\+\d*(\.\d{0,2})?)*$/.test(now) || totalOf(now, decimals) !== next.text) bad = `${JSON.stringify(x)} and ${k}: ${JSON.stringify(next)}`;
+      else if (given && /^[0-9]$/.test(k) && (x.pad?.there || x.pad?.picked) && now !== k) bad = `${JSON.stringify(x)} and ${k}: ${now}, not ${k}`;
+      else if (next === x && k !== "back" && k !== "+" && x.pad?.there && k !== ".") bad = `${k} did nothing to ${JSON.stringify(x)}`;
+      x = next;
+    }
+  }
+  ok(!bad, `4,000 times any fourteen keys: typed here, just what the keypad's rules say; on one that was there, a digit always does something${bad ? ` (${bad})` : ""}`);
+}
 
 // ---------- 2. money for a person to read ----------
 eq(money(4250, "CAD", "zh"), "$42.50", "4250 cents");
@@ -351,6 +406,12 @@ const NOW = Date.UTC(2026, 10, 13, 19, 0);
   const waiting = payIn(typed864, "USD", five, null, NOW);
   eq([waiting.rate, waiting.asking, amountOf(waiting, five), draftProblem(waiting, five)], ["", true, null, { what: "rate" }], "picked with no rate to be had yet: it asks, comes to nothing yet, and can't be recorded");
   eq([payIn(typed864, "JPY", five, RATES, NOW).text, payIn(payIn(typed864, "JPY", five, RATES, NOW), "CAD", five, RATES, NOW).text, payIn({ ...typed864, text: "86." }, "KRW", five, RATES, NOW).text, payIn({ ...typed864, text: "" }, "JPY", five, RATES, NOW).text], ["86", "86", "86", ""], "a currency with no cents keeps the digits before the point");
+  {
+    // (typed over, then in yen: what comes back has lost its cents as well)
+    const over = keyed(there(typed864), "5", 2);
+    const inYen = payIn(over, "JPY", five, RATES, NOW);
+    eq([inYen.text, keyed(inYen, "back", 0).text, payIn(there(typed864), "JPY", five, RATES, NOW).pad], ["5", "86", { there: true }], "the currency picked after typing over an amount: the one that comes back fits it too, and one that was there is still there");
+  }
   const home = payIn(picked, "CAD", five, RATES, NOW);
   eq([home.currency, home.rate, home.asking, amountOf(home, five), abroad(home, five)], ["CAD", "", false, 8640, false], "back to the ledger's own: no rate, and the amount is what was typed");
 

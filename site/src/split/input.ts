@@ -81,3 +81,62 @@ export function totalOf(text: string, decimals: Decimals): string {
   const written = fromMinor(sum, decimals);
   return decimals && written.endsWith(".00") ? written.slice(0, -3) : written;
 }
+
+/**
+ * How the keys stand with the amount on 记一笔 (`keyed`, below). Nothing the expense says: a draft is
+ * the same draft whatever this is (draft.ts, changed).
+ */
+export type Pad = {
+  /** nobody typed it on these keys: read off a receipt, said in a sentence, or the expense's own */
+  there?: boolean;
+  /** tapped: shown as picked, the way text is anywhere on a phone */
+  picked?: boolean;
+  /** what a key took the place of, or went on from */
+  was?: { text: string; terms?: string };
+};
+
+/** An amount as it is typed: the sum it comes from, when it is one (`terms`), and how the keys stand with it. */
+export type Typing = { text: string; terms?: string; pad?: Pad };
+
+/** What the keys go on from: the amounts being added up, while they still come to the amount; else the amount. */
+const written = (d: Pick<Typing, "text" | "terms">, decimals: Decimals) => (d.terms !== undefined && totalOf(d.terms, decimals) === d.text ? d.terms : d.text);
+
+/** With an amount that came from somewhere other than the keys. */
+export const there = <T extends Typing>(d: T): T => (d.text ? { ...d, pad: { there: true } } : d);
+
+/** The amount tapped: picked, or let go of again (and whatever it was before, it is that again). */
+export const pickAmount = <T extends Typing>(d: T, on: boolean): T => (on === !!d.pad?.picked || (on && !d.text) ? d : { ...d, pad: { ...d.pad, picked: on } });
+
+/**
+ * One more key, whatever the amount is and wherever it came from. Typed on these keys, it goes on as
+ * `press` has it. But an amount that was there already has its cents, as a receipt's nearly always
+ * does, so a digit had nowhere to go and nothing happened (Steve, 2027-01-01: 扫了小票就没办法再改金额).
+ * So a digit takes the place of an amount that was there, or that is picked, as it does on a
+ * calculator; + goes on from it, and so does the point while it can ($86, and 50 cents more);
+ * delete takes its last digit off as ever, or all of it when it is picked.
+ *
+ * Taken the place of by a slip, it comes back once what was typed is deleted again, one press at a
+ * time (`held`: delete held down is to empty it, and it stays empty). A key that can't apply gives
+ * back the very draft it was given, so the screen can say so.
+ */
+export function keyed<T extends Typing>(d: T, key: Key, decimals: Decimals, held = false): T {
+  const now = written(d, decimals);
+  const { there: given, picked, was } = d.pad ?? {};
+  const put = (to: string, pad?: Pad): T => ({ ...d, text: totalOf(to, decimals), terms: to.includes("+") ? to : undefined, pad });
+  const back = (to: NonNullable<Pad["was"]>): T => ({ ...d, text: to.text, terms: to.terms, pad: { there: true } });
+  if (key === "back") {
+    if (!now) return d;
+    if (picked) return put("");
+    const left = press(now, key, decimals);
+    if (was && (left ? now.includes("+") && left === written(was, decimals) : !held)) return back(was);
+    return put(left, left && was ? { was } : undefined);
+  }
+  const on = press(now, key, decimals);
+  const mark = { was: { text: d.text, terms: d.terms } };
+  if (key !== "+" && (picked || (given && (key !== "." || on === now)))) {
+    const first = press("", key, decimals);
+    return first ? put(first, mark) : d;
+  }
+  if (on === now) return d;
+  return put(on, key === "+" && (given || picked) ? mark : was && { was });
+}

@@ -4,20 +4,25 @@
  * whoever does: you first, then who pays the same people; whoever it is to can let it go. From then on the two are one here,
  * and what that comes to is said over the button before it is saved. Two who came as one in another of this phone's
  * ledgers are ticked to begin with. And of two who are one, whose is what, and splitting them up again (Together).
+ *
+ * From the ledger's own page it is asked the other way round (CoverSheet): who pays, you to begin with, and whom for.
  */
 import { Check, HandCoins, Split } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Lang } from "../i18n";
 import { haptic } from "../lib/sound";
 import { Button } from "../ui/Button";
+import { Pill } from "../ui/Pill";
+import { Sheet } from "../ui/Sheet";
 import { useToast } from "../ui/Toast";
 import { comesTo, said } from "./Adjust";
 import { coverOf, headOf, oneWith, ownParts, settlement, type Ledger } from "./core";
-import { afterCover, cameAsOne, coverLine, owes, takersOf } from "./cover";
+import { afterCover, cameAsOne, coverLine, coverSeveral, owes, payableBy, seatsOf, takersOf, type Comes } from "./cover";
 import { money } from "./format";
 import { dueNow } from "./interest";
-import { inList, nameFor, oneName, personStands } from "./lines";
-import { Face, OneFace } from "./parts";
+import { useDay } from "./Late";
+import { inList, nameFor, oneName, personStands, seated } from "./lines";
+import { Face, OneFace, Tick, useLong } from "./parts";
 import { tonesOf } from "./people";
 import { Pick, Picks } from "./Picks";
 import { newId, useSaved } from "./store";
@@ -113,18 +118,7 @@ export function useCovering({ ledger, whose, me, lang, now, onSaved }: { ledger:
     ),
     ends: (
       <div className="split-cover-ends">
-        {/* what comes of it, over the button: the list may be longer than the screen */}
-        <p className="split-adjust-is" role="status">
-          {comes ? (
-            <>
-              <strong>{result}</strong>
-              <span>{say(lang, "coverOne", { who: oneName(comes.ledger, comes.who, me, lang) })}</span>
-              {comes.around.length > 0 && <span>{comes.around.length > 2 ? say(lang, "adjustAroundMany", { n: comes.around.length }) : say(lang, "adjustAround", { lines: said(comes.around, comes.ledger, me, lang, now) })}</span>}
-            </>
-          ) : (
-            <span>{say(lang, "coverPick")}</span>
-          )}
-        </p>
+        <WhatComes comes={comes} empty={say(lang, "coverPick")} me={me} lang={lang} now={now} />
         <div className="split-adjust-ends">
           <Button
             tone="quiet"
@@ -143,6 +137,169 @@ export function useCovering({ ledger, whose, me, lang, now, onSaved }: { ledger:
       </div>
     ),
   };
+}
+
+/** What comes of it, over the button: the list may be longer than the screen. `first`: what is being done, where that isn't plain from the sheet. */
+function WhatComes({ comes, empty, first, me, lang, now }: { comes: Comes | null; /** nobody picked yet: what to tap */ empty: string; first?: string; me: string | undefined; lang: Lang; now: number }) {
+  const then = comes && comesTo({ who: comes.who }, comes, me, lang, now);
+  return (
+    <p className="split-adjust-is" role="status">
+      {comes ? (
+        <>
+          <strong>{first ?? then}</strong>
+          {first && <span>{then}</span>}
+          <span>{say(lang, "coverOne", { who: oneName(comes.ledger, comes.who, me, lang) })}</span>
+          {comes.around.length > 0 && <span>{comes.around.length > 2 ? say(lang, "adjustAroundMany", { n: comes.around.length }) : say(lang, "adjustAround", { lines: said(comes.around, comes.ledger, me, lang, now) })}</span>}
+        </>
+      ) : (
+        <span>{empty}</span>
+      )}
+    </p>
+  );
+}
+
+/** Whether somebody here could pay for somebody else: there is something to pay that isn't yours. */
+export const canPayFor = (l: Ledger, me: string | undefined): boolean => payableBy(l, seatsOf(l, l.members, me), me === undefined ? undefined : headOf(l, me)).length > 0 && seatsOf(l, l.members, me).length > 1;
+
+/** From this many who owe, 全选 is offered: 这顿我请. */
+const ALL_FROM = 3;
+
+/**
+ * 替别人付 (Steve, 2027-01-01, on the ledger's page: 这个上面应该要有一个替别人支付的选项): who pays, a row of faces with you lit to
+ * begin with; whom for, as many as they like, each with what they have to pay; and over the button what comes of it. From
+ * then on they are one with whoever pays, as from 代付 on their own sheet.
+ */
+export function CoverSheet({ open, onClose, ledger, me, lang }: { open: boolean; onClose: () => void; ledger: Ledger; me: string | undefined; lang: Lang }) {
+  const toast = useToast();
+  const saved = useSaved();
+  const now = useDay();
+  const you = me === undefined ? undefined : headOf(ledger, me);
+  const [payer, setPayer] = useState(you);
+  const [whom, setWhom] = useState<string[]>([]);
+  // (each time it opens: you pay, for nobody yet)
+  useLayoutEffect(() => {
+    if (!open) return;
+    setPayer(you);
+    setWhom([]);
+  }, [open]);
+  const strip = useRef<HTMLDivElement>(null);
+  const long = useLong(strip, [ledger.members, lang, open]);
+  const seats = seatsOf(ledger, seated(ledger, me), me);
+  const before = useMemo(() => {
+    const pairs = open ? cameAsOne(saved.ledgers.filter((l) => l.id !== ledger.id)) : new Set<string>();
+    return (id: string) => payer !== undefined && pairs.has(`${named(ledger, payer)}|${named(ledger, id)}`);
+  }, [saved, ledger, payer, open]);
+  const can = open ? payableBy(ledger, seats, payer, before) : [];
+  // (somebody who was picked may have paid meanwhile, or be the one who pays now)
+  const picked = can.filter((id) => whom.includes(id));
+  const comes = useMemo(() => (open && payer !== undefined && picked.length ? coverSeveral(ledger, payer, picked, now) : null), [open, ledger, payer, picked.join(), now]);
+  const steps = settlement(ledger).steps.filter((s) => !s.paid);
+  /** what somebody has to transfer as things are, with any interest */
+  const due = (id: string) => steps.reduce((sum, s) => (s.from === id ? sum + dueNow(ledger, s, now) : sum), 0);
+  const sum = (n: number) => money(n, ledger.currency, lang);
+  const tones = tonesOf(ledger.members);
+  const save = () => {
+    const made = payer === undefined ? null : coverSeveral(ledger, payer, picked, Date.now(), () => newId());
+    const ids = made ? made.lines.flatMap((e) => (record(ledger.id, { do: "expense", expense: e }) ? [e.id] : [])) : [];
+    // (refused only when the ledger changed under this sheet: someone on another phone got there first)
+    if (!made || !ids.length) return toast(say(lang, "notSaved"), { tone: "warning" });
+    haptic(12);
+    toast(say(lang, "coverDone", { line: doing }), { action: { label: say(lang, "undo"), onClick: () => ids.forEach((entry) => record(ledger.id, { do: "out", entry, at: Date.now() })) } });
+    onClose();
+  };
+  /** 你替小美、阿杰付 $100.00 */
+  const doing =
+    payer === undefined || !picked.length
+      ? ""
+      : say(lang, payer === me || oneWith(ledger, payer).length > 1 ? "coverForUs" : "coverForOne", {
+          who: oneName(ledger, payer, me, lang),
+          whom: picked.length > 2 ? say(lang, "coverMany", { n: picked.length }) : picked.map((id) => oneName(ledger, id, me, lang, true)).join(say(lang, "nameAnd")),
+          amount: sum(picked.reduce((all, id) => all + due(id), 0)),
+        });
+  return (
+    <Sheet
+      open={open}
+      onClose={onClose}
+      lang={lang}
+      category="tool"
+      title={say(lang, "coverFor")}
+      footer={
+        <div className="split-cover-ends">
+          <WhatComes comes={comes} empty={say(lang, payer === undefined ? "coverPick" : "coverForPick")} first={doing} me={me} lang={lang} now={now} />
+          <Button size="lg" block icon={Check} disabled={!comes} onClick={save}>
+            {say(lang, "coverSave")}
+          </Button>
+        </div>
+      }
+    >
+      <div className="split-cover">
+        <h3 className="split-subhead">{say(lang, "coverPayer")}</h3>
+        <div className={`split-strip split-cover-payers${long ? " is-long" : ""}`} ref={strip}>
+          <div className="split-cells is-payers" role="radiogroup" aria-label={say(lang, "coverPayer")}>
+            {seats.map((id) => (
+              <button
+                key={id}
+                type="button"
+                className="split-cell"
+                role="radio"
+                aria-checked={id === payer}
+                onClick={() => {
+                  if (id !== payer) haptic();
+                  setPayer(id);
+                }}
+              >
+                <span className={`split-cell-face${id === payer ? " is-lit" : ""}`}>
+                  <OneFace ledger={ledger} id={id} />
+                </span>
+                <span className="split-cell-name">{oneName(ledger, id, me, lang)}</span>
+                <Tick />
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="split-cover-head">
+          <h3 className="split-subhead">
+            {say(lang, "coverWhom")} <small>{say(lang, "coverWhomHint")}</small>
+          </h3>
+          {can.length >= ALL_FROM && (
+            <Pill
+              kind="toggle"
+              tone={picked.length === can.length ? "tool" : "neutral"}
+              selected={picked.length === can.length}
+              onToggle={(on) => {
+                haptic();
+                setWhom(on ? can : []);
+              }}
+            >
+              {say(lang, "everyone")}
+            </Pill>
+          )}
+        </div>
+        {can.length ? (
+          <Picks label={say(lang, "coverWhom")}>
+            {can.map((id) => (
+              <Pick
+                key={id}
+                on={picked.includes(id)}
+                tone={tones[id]}
+                face={<OneFace ledger={ledger} id={id} />}
+                line={oneName(ledger, id, me, lang)}
+                small={before(id) ? say(lang, "coverAgain") : undefined}
+                amount={sum(due(id))}
+                way="is-owing"
+                onTap={() => {
+                  haptic();
+                  setWhom((was) => (was.includes(id) ? was.filter((x) => x !== id) : [...was, id]));
+                }}
+              />
+            ))}
+          </Picks>
+        ) : (
+          <p className="split-note">{say(lang, "coverNobody")}</p>
+        )}
+      </div>
+    </Sheet>
+  );
 }
 
 /** 代付, the button that starts it. */
