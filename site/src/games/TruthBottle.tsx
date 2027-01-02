@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type Ref } from "react";
-import type { Heat } from "../data/truthDare";
+import type { Look } from "../data/truthDare";
 import { ART } from "../lib/art";
 import type { Season } from "../shared/season";
 import { prop, TABLE_LIP } from "../ui/props";
@@ -31,11 +31,11 @@ export function LaidTable({ feast }: { feast?: Season }) {
 }
 
 /** The glass bottle lying still, its label blank (scripts/art/truth_bottle.py). */
-export const bottlePicture = (heat: Heat) => `${ART}/truth/bottle-${heat}.webp`;
+export const bottlePicture = (heat: Look) => `${ART}/truth/bottle-${heat === "heart" ? 1 : heat}.webp`;
 const token = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name);
 
 /** The bottle's picture lying on it, turned about the table's middle, with tonight's label on. */
-export function LaidBottle({ ref, heat, dry, feast }: { ref: Ref<HTMLSpanElement>; heat: Heat; dry: boolean; feast?: Season }) {
+export function LaidBottle({ ref, heat, dry, feast }: { ref: Ref<HTMLSpanElement>; heat: Look; dry: boolean; feast?: Season }) {
   // (the proof is set in the site's own type, which may come later than the bottle)
   const [type, setType] = useState(false);
   useEffect(() => {

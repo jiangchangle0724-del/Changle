@@ -734,7 +734,7 @@ export class Hub extends DurableObject<HubEnv> {
       return ok({ user: { ...this.publicView(u), ...this.faceOf(u.id) }, relation: rel, stats: this.stats(u.id), recent: rel === "friends" || rel === "self" ? this.history(u.id, 8) : [], ...(mine ? { blockedByMe: true } : {}) });
     }
     if (path === "/users" && m === "GET") {
-      if (!this.allow(`find:${me.id}`, 120, 3600_000)) return err(429, "slow-down");
+      if (!this.allow(`find:${me.id}`, 40, 3600_000)) return err(429, "slow-down");
       const q = clean((c.body as { q?: string } | undefined)?.q ?? "", 30);
       return ok({ users: this.search(me.id, q) });
     }
@@ -1428,6 +1428,11 @@ export class Hub extends DurableObject<HubEnv> {
     this.push(uid, { t: "perk", perk, about: clean(about, 200) });
   }
 
+  /** One more song to look for on YouTube that nobody has looked for lately (youtube.ts), from this network? */
+  async maySearch(net: string): Promise<boolean> {
+    return !net || pass(this.sql, "songs", net);
+  }
+
   /** Who holds this session (for the table server). */
   async whoami(token: string): Promise<Who | null> {
     const u = await this.session(token);
@@ -1467,9 +1472,11 @@ export class Hub extends DurableObject<HubEnv> {
     // asking then is told the same (`busy`), and their code is waited for the same, so nobody learns here
     // which addresses have an account
     const [forNew, forAll] = [share("strangers", this.env.MAILS_A_DAY), share("unknown", this.env.MAILS_A_DAY)];
-    const busy = !known && (shut(this.sql, "strangers", "all", now, forNew) || shut(this.sql, "unknown", "all", now, forAll));
+    const out = !known && (shut(this.sql, "strangers", "all", now, forNew) || shut(this.sql, "unknown", "all", now, forAll));
+    // (one network has its own share of them, and is told the same once that is used up)
+    const busy = out || (!known && !pass(this.sql, "netDay", c.ip, now, share("netDay", this.env.MAILS_A_DAY)));
     const goes = !busy || (there && !shut(this.sql, "unknown", "all", now, forAll));
-    if (busy) this.alarmOwner("strangers", "今天的验证码快发完了", `今天发给新人的验证码已经到上限（${forNew} 次）。已有账号的人在自己的手机上照常登录，新人要等明天。\n\n平时没有这么多人注册的话，可能有人在用程序乱发。`);
+    if (out) this.alarmOwner("strangers", "今天的验证码快发完了", `今天发给新人的验证码已经到上限（${forNew} 次）。已有账号的人在自己的手机上照常登录，新人要等明天。\n\n平时没有这么多人注册的话，可能有人在用程序乱发。`);
     for (const g of gates) pass(this.sql, g, email, now);
     if (goes && !known) {
       pass(this.sql, "unknown", "all", now, forAll);
@@ -2360,11 +2367,19 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
     return { friends, incoming, outgoing, blocked, asks: waitingFor(this.sql, me, Date.now()) };
   }
 
+  /**
+   * People by their friend code, or by their name: the whole of it, or how it begins once that says something (two
+   * characters of Chinese, three letters), so that one letter isn't a list of everybody here.
+   */
   private search(me: string, q: string) {
     if (!q) return [];
-    const handle = q.toUpperCase().replace(/[^A-Z0-9]/g, "");
+    const handle = q.toUpperCase().replace(/[^A-Z0-9]/g, "") || "-";
+    const begins = [...q].length >= (/[^\x00-\x7f]/.test(q) ? 2 : 3) ? `${q.replace(/[\\%_]/g, (m) => "\\" + m)}%` : "";
     const rows = this.sql
-      .exec(`SELECT * FROM users WHERE id != ? AND (handle = ? OR name LIKE ? ESCAPE '\\') ORDER BY (handle = ?) DESC, last_seen DESC LIMIT 20`, me, handle, `${q.replace(/[\\%_]/g, (m) => "\\" + m)}%`, handle)
+      .exec(
+        `SELECT * FROM users WHERE id != ? AND banned = 0 AND (handle = ? OR name = ? COLLATE NOCASE OR (? != '' AND name LIKE ? ESCAPE '\\')) ORDER BY (handle = ?) DESC, (name = ? COLLATE NOCASE) DESC, last_seen DESC LIMIT 10`,
+        me, handle, q, begins, begins, handle, q,
+      )
       .toArray() as Row[];
     return rows.map((r) => ({ ...this.publicView(asUser(r)), relation: this.relation(me, String(r.id)) }));
   }

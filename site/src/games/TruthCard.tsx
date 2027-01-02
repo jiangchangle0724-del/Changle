@@ -1,7 +1,7 @@
 import { Ear, Flame, MessageCircleQuestionMark, Pause, Play, RotateCcw, Zap } from "lucide-react";
 import { animate, motion, useIsPresent, useMotionValue, useTransform } from "motion/react";
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type Ref } from "react";
-import type { Heat } from "../data/truthDare";
+import { lookOf, type Heat } from "../data/truthDare";
 import type { Guest } from "../data/truthGuests";
 import type { From } from "../data/truthWorld";
 import type { Lang } from "../i18n";
@@ -303,6 +303,7 @@ export function TruthCard({
   feast,
   world,
   guest,
+  heart = false,
   also,
   yes,
   no,
@@ -311,6 +312,8 @@ export function TruthCard({
 }: {
   kind: CardKind;
   heat: Heat;
+  /** only 走心 is being dealt: it opens softly, whatever the heat */
+  heart?: boolean;
   lang: Lang;
   /** where it lay before it was turned (null: it is simply there, a game picked up again) */
   from: DOMRect | null;
@@ -385,11 +388,12 @@ export function TruthCard({
     if (turning || landed.current) return;
     landed.current = true;
     if (!from) return;
-    truthSfx.revealed(kind, heat);
+    truthSfx.revealed(kind, lookOf(heat, heart));
     if (feast) truthSfx.feast(feast);
     if (world) truthSfx.stamped();
-    haptic([...(heat === 3 ? [30, 60, 30, 60, 30] : [14]), ...(world ? [heat === 3 ? 120 : 300, 24] : [])]);
-  }, [turning, from, kind, heat, feast, world]);
+    const jolt = heat === 3 && !heart;
+    haptic([...(jolt ? [30, 60, 30, 60, 30] : [14]), ...(world ? [jolt ? 120 : 300, 24] : [])]);
+  }, [turning, from, kind, heat, heart, feast, world]);
 
   /* ----- a finger on it ----- */
   const touch = useRef<{ id: number; x0: number; y0: number; at: number; on: boolean; seen: { t: number; x: number }[] } | null>(null);

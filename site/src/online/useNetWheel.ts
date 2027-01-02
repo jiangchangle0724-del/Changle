@@ -51,7 +51,7 @@ export function useNetWheel({ v, label, lang, dry, hand, sound, vol }: { v: Whee
   const [names, setNames] = useState(v.fate);
   if (v.fate && v.fate.at !== names?.at) setNames(v.fate);
   else if (!v.fate && names && (v.phase === "spin" || v.phase === "spinning" || v.phase === "write")) setNames(null);
-  const what = slicesOf(v.slices, label, dry);
+  const what = slicesOf(v.slices, label, dry, v.news, lang);
   const colorOf = (id: string) => {
     const seat = room?.seats.find((s) => s.id === id);
     return seat && AV_COLORS[seatColor(seat)];
@@ -67,8 +67,8 @@ export function useNetWheel({ v, label, lang, dry, hand, sound, vol }: { v: Whee
     : names
       ? facesOf(names.list.map((id, i) => (dropped(i) ? { name: nameOf(id), color: colorOf(id), mood: "dizzy" as const, plate: awayWord(lang) } : { name: nameOf(id), color: colorOf(id), plate: hitsOf(v.had?.[id]) ? timesOver(hitsOf(v.had?.[id]), lang) : undefined })))
       : what;
-  // (the table's own wheel stays the same side when one of its slices is changed: only new words on it)
-  const side = writing ? "write" : names ? `who${names.at}` : v.wrote ? `ours${v.wrote}` : JSON.stringify(v.slices);
+  // (the table's own wheel, and a ready-made one, stay the same side when one of their slices is changed: only new words on it)
+  const side = writing ? "write" : names ? `who${names.at}` : v.wrote ? `ours${v.wrote}` : v.ready ? `ready-${v.ready}` : JSON.stringify(v.slices);
   const last = useRef(0);
   if (v.result !== null) last.current = v.result;
   const front = writing ? Math.max(0, people.indexOf(me)) : names ? 0 : Math.min(last.current, v.slices.length - 1);
@@ -184,6 +184,18 @@ export function useNetWheel({ v, label, lang, dry, hand, sound, vol }: { v: Whee
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fateAt]);
+
+  /* 转过的换新: a fresh one is on the wheel, and everybody sees it arrive */
+  const news = v.phase === "spin" ? (v.news ?? null) : null;
+  useEffect(() => {
+    if (news === null) return;
+    const id = window.setTimeout(() => {
+      wheel.burst(faces[news]?.color ?? "#ffffff", 18, 0.8);
+      if (sound) wheelSfx.pop();
+    }, 480);
+    return () => window.clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [news, v.turn]);
 
   /* 大家来写: another one is in */
   const ready = people.filter(done).join();

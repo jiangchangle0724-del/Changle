@@ -1,6 +1,7 @@
 /*
- * 流氓十三张: 报数, a table seated as the room is by counting off (games/rogueSeats.tsx), and everyone in a grid, to be
- * picked with a thumb when there are too many round the table. In the game's own box: the bars above and below stay.
+ * 报数, a table seated as the room is by counting off (games/countOff.tsx), and everyone in a grid, to be picked with a
+ * thumb when there are too many round the table. In the box of whatever it is for: 流氓十三张's on one phone, the whole
+ * phone or the whole TV for a table online (online/table/count.css). (rgq-: it began in 流氓十三张)
  */
 .rgq {
   position: absolute;
@@ -14,10 +15,6 @@
   background:
     radial-gradient(90% 50% at 50% 30%, color-mix(in oklab, var(--dusk-3) 60%, transparent), transparent),
     var(--night);
-}
-/* (somebody else's drinking waits behind the one question) */
-.rgq.is-late {
-  z-index: 130;
 }
 .rgq h2 {
   margin: 0;
@@ -63,7 +60,18 @@
   color: var(--on-gel);
   font: 800 var(--text-xs) / 1 var(--font-text);
 }
-.rgq-line img {
+/* somebody, as their screen draws them: as big as this */
+.rgq-face {
+  position: relative;
+  display: block;
+  flex: none;
+}
+.rgq-face > * {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.rgq-line .rgq-face {
   width: 34px;
   height: 34px;
   margin: -4px -2px 0;
@@ -104,6 +112,11 @@
   line-height: 1.2;
   text-wrap: balance;
   overflow-wrap: anywhere;
+}
+/* (a name goes to the next line whole, its 's with it) */
+.rgq-ask :is(p, small) > :is(b, span) {
+  display: inline-block;
+  max-width: 100%;
 }
 .rgq-ask small {
   color: var(--haze);
@@ -183,10 +196,11 @@
   /* (as few rows as they fill: on a short phone the last three to count off would be dots) */
   --rows: min(var(--most), (var(--n, 12) + var(--cols) - 1) / var(--cols));
   /* (the pictures have a rim of air: they may lie over each other's) */
-  --face: max(30px, min(100px, 100cqw / var(--cols) + 10px, 100cqh / var(--rows) - 14px));
-  display: grid;
-  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  --face: max(30px, min(100px, 100cqw / var(--cols) + 10px, 100cqh / var(--rows) - var(--under, 14px)));
+  display: flex;
+  flex-wrap: wrap;
   align-content: center;
+  justify-content: center;
   row-gap: 2px;
   width: 100%;
   height: 100%;
@@ -197,6 +211,10 @@
 }
 .rgq-one {
   display: grid;
+  /* (the last few stand in the middle; the hair's breadth is so that a full row is never a rounding too wide) */
+  flex: 0 0 calc(100% / var(--cols) - 0.1px);
+  /* (a face is wider than its column: over both edges alike, not over the right one) */
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   min-width: 0;
   min-height: var(--tap);
@@ -208,7 +226,7 @@
   font: 800 var(--text-xs) / 1.3 var(--font-text);
   -webkit-tap-highlight-color: transparent;
 }
-.rgq-one img {
+.rgq-one .rgq-face {
   width: var(--face);
   height: var(--face);
   margin-bottom: calc(var(--face) * -0.13);
@@ -220,7 +238,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.rgq-one:active img {
+.rgq-one:active .rgq-face {
   scale: 0.9;
 }
 .rgq-one {
@@ -248,7 +266,7 @@
 .rgq-one.is-off {
   opacity: 0.45;
 }
-.rgq-one.is-away img {
+.rgq-one.is-away .rgq-face {
   opacity: 0.6;
 }
 
@@ -344,7 +362,7 @@
   margin-left: 12px;
   font-size: 24px;
 }
-.rgq.is-tv li img {
+.rgq.is-tv li .rgq-face {
   width: 68px;
   height: 68px;
   margin: -8px -4px 0;
@@ -411,6 +429,13 @@
   .rgq-people[data-many] > .rgq-grid {
     --cols: 7;
     --most: 3;
+  }
+}
+/* (the smallest phone on its side, a full table: a finger's width each) */
+@media (orientation: landscape) and (max-width: 600px) and (pointer: coarse) {
+  .rgq-people[data-many] > .rgq-grid {
+    --cols: 6;
+    --most: 4;
   }
 }
 /* a short phone upright: two rows of those who have, and the room for those who haven't */

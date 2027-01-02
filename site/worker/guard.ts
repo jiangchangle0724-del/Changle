@@ -56,16 +56,15 @@ export const doorOf = (req: Request): string => (isLocal(req) ? "" : networkOf(r
 export const tooFast = (): Response =>
   new Response(JSON.stringify({ error: "slow-down" }), { status: 429, headers: { ...ANSWER_HEADERS, "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "retry-after": "60" } });
 
-/** A small JSON body. Null when there is none, it isn't JSON, or it's longer than `most` bytes (the rest is never read). */
-export async function smallBody(req: Request, most = 8_192): Promise<unknown> {
+/** A body's bytes. Null when there are more than `most` (the rest is never read), or it broke off. */
+export async function smallBytes(req: Request, most: number): Promise<Uint8Array<ArrayBuffer> | null> {
   const length = req.headers.get("Content-Length");
-  if (!req.body || Number(length ?? 0) > most) return null;
-  if (length !== null) return req.json().catch(() => null);
-  const reader = (req.body as ReadableStream<Uint8Array>).getReader();
-  const words = new TextDecoder();
-  let text = "";
+  if (Number(length ?? 0) > most) return null;
+  if (!req.body) return new Uint8Array();
+  const pieces: Uint8Array[] = [];
   let size = 0;
   try {
+    const reader = (req.body as ReadableStream<Uint8Array>).getReader();
     for (;;) {
       const piece = await reader.read();
       if (piece.done) break;
@@ -74,9 +73,26 @@ export async function smallBody(req: Request, most = 8_192): Promise<unknown> {
         await reader.cancel();
         return null;
       }
-      text += words.decode(piece.value, { stream: true });
+      pieces.push(piece.value);
     }
-    return JSON.parse(text + words.decode()) as unknown;
+  } catch {
+    return null;
+  }
+  const all = new Uint8Array(size);
+  let at = 0;
+  for (const piece of pieces) {
+    all.set(piece, at);
+    at += piece.byteLength;
+  }
+  return all;
+}
+
+/** A small JSON body. Null when there is none, it isn't JSON, or it's longer than `most` bytes (the rest is never read). */
+export async function smallBody(req: Request, most = 8_192): Promise<unknown> {
+  const bytes = await smallBytes(req, most);
+  if (!bytes?.length) return null;
+  try {
+    return JSON.parse(new TextDecoder().decode(bytes)) as unknown;
   } catch {
     return null;
   }

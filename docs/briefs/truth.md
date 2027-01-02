@@ -33,7 +33,7 @@
 - 自己的公仔（「我的」里打扮的那个）坐到瓶子旁边：`site/src/online/games/TruthToy.tsx` 和 `truthToy.css`（2026-12-22）。图是大厅那一张（`online/table/moods.ts`，十二个表情），表情和团子一一对应（`MOOD`）。桌子照旧在座位上写 `data-face`，平时再写 `data-look`（头转向瓶口：左、右、下、正面），它听着座位自己换画，React 不用重画
 - 内容：`site/src/data/truthDare.ts`；应景题 `site/src/data/truthFestive.ts`（圣诞、跨年、过年）
 - 世界各地的题（2026-12-26，2027-01-01 加到现在这么多）：`site/src/data/truthWorld.ts`（334 张、100 个国家，里面 29 张是「网上很火」的，不算国家；怎么写和出处见 [truth-world.md](../truth-world.md)），卡片上的邮票、国旗、国家和当地人怎么玩 `site/src/games/TruthFrom.tsx` 和 `truthFrom.css`（手机、大屏都用；存图在 `truthPicture.ts` 的 `origin`、`stripes`）。国旗和国王游戏共用 `public/art/flags/`
-- 走心的题（2027-01-01）：`Prompt` 上写 `warm`，在 `truthDare.ts` 和 `truthWorld.ts` 里用 `warm(…)`、`from(…, { warm: true })` 成批写。怎么混进牌堆在 `truthFestive.ts` 的 `woven`（`WARM_EVERY`、`WARM_ON_A_FEAST`）；名字旁边的爱心 `TruthReveal.tsx` 的 `WarmPill`，做完飘的爱心是同一个文件的 `Sparks`（`data-warm`）；房间里是 `TruthView.warm`（悄悄话要等公开了才有）
+- 走心的题（2027-01-01）：`Prompt` 上写 `warm`，在 `truthDare.ts` 和 `truthWorld.ts` 里用 `warm(…)`、`from(…, { warm: true })` 成批写。怎么混进牌堆在 `truthFestive.ts` 的 `woven`（`WARM_EVERY`、`WARM_ON_A_FEAST`）；名字旁边的爱心 `TruthReveal.tsx` 的 `WarmPill`，做完飘的爱心是同一个文件的 `Sparks`（`data-warm`）；房间里是 `TruthView.warm`（悄悄话要等公开了才有）。「只玩走心」（2027-01-01 夜）：`TruthSetup.tsx` 的 `HeatBar` 里那颗爱心，规则是 `engine/games/truth.ts` 的 `heart`（单机 `TruthDare.tsx` 照着来），还是从同一摞牌里抽，只挑走心的，抽完了用 `truthFestive.ts` 的 `warmAgain` 再来一遍；开着时房间、桌子、瓶子、声音、音乐用 `Look` 里的 `"heart"`（`data/truthDare.ts`；`GLASS_ROOMS`、`BEDS`、`truthSfx`、`.truth-room[data-heat="heart"]`）
 - 串场（2026-12-31，借别的游戏来当大冒险）：题和歌 `site/src/data/truthGuests.ts`（106 张，位置从 3000 起；`DANCE_SONGS` 是 25 支舞的名字、颜色、速度，`PLAYS` 是 19 段戏的名字和布景，`DRAW_ASKS` 是画自己的事时全桌要猜什么），19 段戏的台词 `site/src/data/truthPlays.ts`（怎么写在文件开头，开演才下载），画面都在 `site/src/games/guest/`：
   - `TruthGuest.tsx` 卡片上的小舞台、灯泡边、卡片下面那一行；`GuestStage.tsx` 盖在桌子上面的那一层；`GuestList.tsx`「全桌来一段」；`guest.css`。电视那张在 `styles/tv-truth.css`
   - 跳舞：一起跳借给所有游戏的那一页 `/party/act`（国王游戏先用的），放在一个框里。两边直接说话，约定在 `games/party-server/src/client/act-link.ts`；名字不写在网址里
@@ -57,7 +57,7 @@
 - `truth_check.py ending`：座位上的次数（瓶塞落下才加），桌主结束，动画自己走完或者点着走，记分板和座位上的数一样；接着玩、再来一局；联机三部手机加大屏同时放，中途刷新的手机回来还在里面
 - `truth_check.py feasts`：圣诞、跨年、过年各玩一遍（`?now=` 假装是那天，中文 390 宽、英文 320 宽）：第一张是应景的，往后三张一张，只有它们挂灯；特辣只有火星；平常的日子什么都没有。单机的其他几段都假装是 11 月的一天；联机那几段用房间服务器的真日期，过节那几天跑就会抽到应景题
 - `truth_check.py world`（2026-12-26）：世界各地的题。单机中英文各玩八轮（第一张就是，往后三张一张；刷新后还是那张；记分板写着去过几个国家），每种长短里最长的那张在四种手机上放得下、收起来的那段点得开，联机三部手机加大屏都写着哪个国家，悄悄话只有看题的人知道
-- `truth_check.py warm`（2027-01-01）：走心的题名字旁边有爱心、做完飘爱心，不走心的没有；五种手机大小，三部手机加大屏；悄悄话走不走心也保密
+- `truth_check.py warm`（2027-01-01）：走心的题名字旁边有爱心、做完飘爱心，不走心的没有；五种手机大小，三部手机加大屏；悄悄话走不走心也保密。还有「只玩走心」：五种大小字都在按钮里，三档三种题全是走心的，刷新还开着，自己写的题先后，全家模式，联机加大屏，关了都回来
 - 小红书的视频和封面：`python3 scripts/film_truth.py xmas|nye|cny 视频.mp4`（28 秒，9 分钟拍完，带声音）或 `封面.png`；每个节的两张题、开头那句话、罚什么都写在文件开头的 `NIGHTS`。稿子在 Project 的 `claude/xiaohongshu-truth-2026-12.md`
 - 真的 iPhone（苹果的模拟器，真手指）：`site/scripts/ios_touch/truth.mjs`，PR 贴 `ios-touch` 标签、正文写一行 `ios-touch: truth` 就跑；在 Linux 上先用 Playwright 的 WebKit 试（那个文件夹的说明里写了怎么开）
 - 串场里跟着看的（你画我猜、戏精大赏）：`truth_check.py follow`（三部手机加电视、没有电视：每条线都到、词不漏、猜中回到卡上；两部手机轮流念台词、谢幕）。Linux 上的 Safari 引擎一开就崩，是软件显卡的事，前面加 `GALLIUM_OVERRIDE_CPU_CAPS=sse4.1`
@@ -125,8 +125,8 @@
   - 分享只交图片，不带文字（iPhone 上带了文字，别的 App 会只收文字）；微信里没有分享按钮，写着长按图片。
 - 联机的真实座位（2026-12-22，上次说好的第三步）：
   - 每部手机把拿手机的人放在最下面，别人按座位绕一圈，所以瓶子在每个人手机上都指着那个人真实的方向（大屏还是第一个人在最上面）。
-  - 桌主排座位：转过一次以后有一句「让小人坐到真实的位置」，按住小人也行，设置里也有「排座位」。桌主自己坐着不动，照眼前的样子拖别人；一拖，所有手机和大屏上的人就沿着桌边走过去。只有桌主能排，两次转瓶子之间才能排。
-  - 顺序存在房间里（`Action` 的 `sit`，`RoomView.placed`），不只这个游戏用：座位顺序就是真实顺序，从上往下看顺时针，下一个就是左手边的人。来了新人，`placed` 就没了，桌主会再被问一次；走了人还算数。
+  - 桌主排座位：转过一次以后有一句「让小人坐到真实的位置」，按住小人也行，设置里也有「排座位」。桌主自己坐着不动，照眼前的样子拖别人；一拖，所有手机和大屏上的人就沿着桌边走过去。只有桌主能排，两次转瓶子之间才能排。2027-01-02 起五个人以上不用一个个拖：那句变成「报数，让小人坐到真实的位置」，点了每人在自己手机上按一下就排好（房间的报数，规矩在 `rooms.md`；大厅里报过的，进来就是对的，不再问）；拖还在，只有两个人换位置时更快。
+  - 顺序存在房间里（`Action` 的 `sit`，`RoomView.placed`），不只这个游戏用：座位顺序就是真实顺序，从上往下看顺时针，下一个就是左手边的人。来了新人，问的是新人自己（「谁坐在你左手边？」，2027-01-02 起；原来是问桌主），他答了之前题卡不写谁在左边；走了人还算数。
   - 题卡写出「左边的人」是谁：`truthRules.ts` 的 `meant`、`meantSays`，加一张脸。被说到的人自己手机上是深色的「左边就是你」，还会响一下。单机也有，今晚排过座位才写（隔夜的不算，会再问一次）。人数是单数时，对面算靠左边的那一个。
   - 大厅、「谁来了」戴的帽子带进游戏，三种屏幕和存图都有；戴墨镜的只看嘴。
   - 拿公仔当头像的人（「我的」里打扮的那个），坐在瓶子旁边的就是自己的公仔，不再是一张圆头像：手机、大屏、题卡边上、点名、这局小结都是。瓶口过来吓一跳，指到别人就欢呼，瓶塞砸到头会疼，手机走了就睡着。拿照片当头像的还是照片。
@@ -187,6 +187,14 @@
   - 各国的 145 张，新来了 27 个国家，正好 100 个；「网上很火」的 29 张，邮票是自己画的。邮票和国旗以前就有，这次没动样子。
   - 走心的特辣也走心（最难熬的时候、没说出口的话），不全是身体的；碰到谁都点名，那个人能不做。
   - 没有照搬别人的题库：网上那三十六个问题只用了三个，用自己的话写，卡上说明从哪来。
+- 2027-01-01 夜：「只玩走心」（加完走心的题问 Steve 要不要一个聚会快散场时用的选项，他说「可以」）。
+  - 尺度三个按钮旁边多一颗爱心。点一下，只发走心的题，三种都是（悄悄话也是）；再点一下，什么题都有。联机只有桌主能点，别人看到「辣 ♥ 走心 · 桌主能换」。
+  - 尺度照旧管深浅：温和是谢谢谁、夸夸谁，辣会牵手、会抱，特辣是平时说不出口的话。先抽这一档自己的，抽完再抽温和一点的，全抽过一遍才会重复。每人底线照样算数。
+  - 没有另一摞牌：还是那几摞，只挑走心的拿。所以开开关关都不会抽到今晚抽过的题。
+  - 整个房间跟着换：玫瑰色加蜂蜜色的烛光，爱心慢慢往上飘，瓶子商标上的星星变成一颗会笑的爱心，写着 100% ♥；特辣的火星、低音、手机的猛震都收起来；单机的背景音乐换成八音盒。电视右上角写「♥ 走心」。
+  - 串场不来（不走心）；「全桌来一段」还在。大家自己写的、AI 出的题：开着的时候写的先抽，之前写的留着，关了再抽（不然正聊着心里话，冒出一张「亲左边的人」）。开着时让 AI 出题，会请它出走心的。
+  - 玩到第 20 轮还没人开过，瓶子下面会问一句「快散场了？来几轮走心的」，问两轮就不问了。
+  - 全家模式没有尺度，只有这颗爱心，写全「只玩走心」。再来一局还开着，新开一局是关的。
 - 换行（2026-12-31）：iPhone 上一行不会停在《或者“后面，也不会从》”开头（`truthRules.ts` 的 `glue`：前后粘一个看不见的 `U+2060`；读页面上的字要连它一起去掉）。
 
 ## 还剩什么
@@ -201,6 +209,8 @@
 - 还能再借的：接得上，额头便利贴。联机的整个游戏现在好借了（见「文件」里的猜歌名）。
 - 串场没在真的 iPhone、真电视和真的 YouTube 上放过（都是假的播放器）。iPhone 上每支舞要点一下上面的视频，歌才出声，这是苹果的规矩。一桌有两台电视时两台都放歌；电视自己按了静音，歌照样有声。
 - 一起跳还能借恰恰滑步、Celebration 和别的练习舞，想要就在 `truthGuests.ts` 里加歌和题（接在最后，题号不能动）。
+- 「只玩走心」开着时请 AI 出走心的题（主题前面加一句「走心的：谢谢、夸奖……」），没用真的 AI 试过，要会员登录才能出；出得不对就改 `truthAi.ts` 的 `WARMLY`。
+- 很慢的手机从真玻璃换成图片的那一下，桌子会黑 0.1 到 0.2 秒（在 Safari 引擎里量的，以前就有，一晚最多两次）：先把图片解开再收画布就好（`TruthTable.tsx` 的 `giveUp`）。
 - 没在真的 iPhone 上试过（苹果的 iPhone 模拟器 12-24 拍过，见最后几条）；用手指点一遍的那趟（`site/scripts/ios_touch/truth.mjs`：甩瓶子、滑卡、长按悄悄话、拖座位、特辣、存图、刷新接着玩）12-24 头一次排到了 Mac 但卡死了，后来七次都没排到，在这边的 Safari 引擎里跑是全过的。有空的时候再排：`gh workflow run ios-touch.yml -f only=truth -f mac=xcode-27`；AI 出的题在换行和字号上没有一张张看过。
 - 联机抛到正面时，题目比硬币落地早最多 1.6 秒到手机（藏在数据里，画面上看不到）。要改就让房间服务器晚点发。
 - 底线按字认，新写的题如果说法很特别可能认不出来；`site/tests/truth.test.ts` 第 4 部分列了几张典型的题，加题时看一眼。
@@ -238,13 +248,14 @@
 - 设计、所有有海报的游戏：战报卡、海报、留影都带二维码，直接发小红书可能被限流或下架（见上面「存图」）。要发小红书的，得有一张不带二维码的。
 - 我从来没有（2026-12-25）：`PromptDecks.tsx` 和 `WhoDecks.tsx` 的 `inZh` 里各有一个正则后行断言（`(?<=`），iOS 16.4 以前的 iPhone 读到就整块不跑，这个游戏打不开。改法见下一条。
 - 两清（2026-12-26 修好了，`src/split/older.ts`）：以前 iOS 16.4 以前的 iPhone 打不开。原因是正则里的后行断言（`(?<=`、`(?<!`），那些手机读到就报错，整块代码都不跑。改法：先把要排除的词换掉再匹配，或者用捕获组。同样的毛病以前让那些手机进不了任何联机桌子和大屏，12-22 这边改了三个共用文件（`src/shared/songs.ts`、`src/party/tune/charts.ts`、`src/party/drama/puppetArt.ts`，95 万条文字比过，结果和以前一样）。查还有没有：在 `site` 里 `npm run build && node scripts/older_phone.mjs /tmp/older`，它说出哪些文件在那种手机上整块不跑，现在只剩「我从来没有」的 `PromptDecks`（两清的文件里还搜得到这种写法，是字符串，那种手机不会去造它）。
-- 联机游戏都能用真实座位：桌主在真心话大冒险里排过以后，`room.seats` 的顺序就是大家真实坐的顺序（`room.placed` 是真的时候），轮流、左右、对面都可以照它来。要让自己的游戏里也能排，在规则里加 `reseat`（现在能不能换座位），画面照 `truthSeat.tsx` 的 `useRing`。
-- 平台 · 房间与联机：320 宽的手机上，联机顶栏的游戏名会折成两行（真心话大冒险、Never Have I Ever）。大厅的 `layout.ts` 可以用真实座位：`placed` 的时候，主人两边放他左右手边的人（座位顺序里的下一个和上一个），和真的桌子一样。
+- 联机游戏都能用真实座位：大厅里报过数（或者桌主在真心话大冒险里排过）以后，`room.seats` 的顺序就是大家真实坐的顺序（`room.placed` 是真的时候），轮流、左右、对面都可以照它来，见 `rooms.md`「座位和真人一样」。
+- 平台 · 房间与联机：320 宽的手机上，联机顶栏的游戏名会折成两行（真心话大冒险、Never Have I Ever）。
 - 房间与联机、账号：有公仔的人认罚时，盖章上还是骰子团子在喝。要公仔自己喝，得在座位图里加一个喝的表情（`shared/seat.ts`，加在最后）。
 - 首页下载量：`i18n.ts` 里四个没人用的词（again、penalty、seconds、used）这边删了，首页刚好在 115 KB 以内；谁再往首页加东西要先腾地方。
 
 ## 最近的改动
 
+- 2027-01-02 Truth or Dare: a heart beside the levels plays nothing but the cards that bring friends closer, by candlelight, on one phone, online and on the TV
 - 2027-01-01 Truth or Dare: 384 new cards: ones that bring friends closer (a heart beside the name, hearts when it's done), ones that get people moving, customs from 27 more countries (100 now), and games that went round the internet
 - 2027-01-01 Truth or Dare: a card somebody at the table writes is in both languages, on every phone and the TV; so is the penalty the host picks or types, in every game; singers' names in English
 - 2026-12-31 Truth or Dare: a dare can bring a piece of another game (Gangnam Style with 一起跳's teacher, 木头人, 憋住别笑, 顶住了), then the bottle goes on
@@ -334,3 +345,6 @@
 - 2027-01-01 晚上，自己写的题配上另一种语言（见「定过的事」，#2876，8:39 上线）。上线后在 changle.ca 上用真的翻译试了 36 条编的题和惩罚：左边、右边、对面、几秒都没翻错，念着也自然，`CARD_SYSTEM` 没再改。房间的消息现在几条合成一个数组发，自己写脚本听 `window.__room` 的要先认数组。
 - 2027-01-01 夜里，384 张新题（见「定过的事」）。查过的出处在 `docs/truth-world.md`（41 个网页），查不到的没写。测试和看图挑出来改掉的：读起来像点名座位的「旁边」、会被「每人底线」认错的字（揉、咬、耳朵）、特辣里没写「不想怎么办」的两张、以引号收尾的句子、断在词中间的换行（`truthRules.ts` 的 `KNOWN` 多了一排词）。
   查过：engine、truth（新加：走心的题在每一档、过节和平常都匀着出）、guests、duration、tokens、rules、found、table-line、king、tune、twenty、punchline、wheel、guard、one-sound、ai-gloss；`truth_check.py` 的 warm（新）、world、single、small、online、feasts、guests、tongues、cards（平常和应景的每一张，三种手机大小，中英文）；命运转盘的卡片放最长的几张。真 iPhone 没试，英文没请母语的人看。
+- 2027-01-01 半夜，「只玩走心」（见「定过的事」）。顺手修了一处老毛病：AI 出的题有三个小按钮（举报、换一张、存图），辣和特辣时挤出卡片，「存图」点不到；现在挤的时候只留图标，最窄的手机上火苗让位。
+  查过：engine（新加：三档三种题全是走心的、先自己这一档再温和的、全出过一遍才重复、关了接着原来那摞、底线、自己写的题、再来一局）、truth、guests、duration、tokens、rules、found、table-line、king、wheel、guard、one-sound、ai-gloss、ai；`truth_check.py` 的 warm（加了「只玩走心」和 AI 的卡）、single、small、online、ending、screens、seats；新音乐的音量和另外三首差不多。看过：390、360、320 宽，横过来的小手机，平板，全家模式，三部手机加电视，结算动画，Safari 引擎。
+- 2027-01-02 座位改成报数（流氓十三张那个对话做的，Steve 01-01 说「可以」）：五个人以上，「排座位」变成每人在自己手机上按一下；晚来的人自己答坐哪儿。`truth_check.py chairs` 照着改了，整段过。

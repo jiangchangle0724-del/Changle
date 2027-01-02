@@ -15,15 +15,16 @@ const NAMES = 12;
 const calendar = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Vancouver" });
 const before = (day: string, n: number) => new Date(Date.parse(day) - n * 86_400_000).toISOString().slice(0, 10);
 
-// ten minutes' allowance, for one address and for everybody (no address goes into the database)
-const counters = new WeakMap<SqlStorage, { until: number; counts: Map<string, number>; all: number; day: string }>();
+// ten minutes' allowance, for one address and for everybody, and the day's (no address goes into the database)
+const counters = new WeakMap<SqlStorage, { until: number; counts: Map<string, number>; all: number; day: string; whole: number }>();
+const A_DAY = 3000;
 
 export function oopsSchema(sql: SqlStorage) {
   sql.exec(`CREATE TABLE IF NOT EXISTS oops (
     id TEXT PRIMARY KEY, k TEXT NOT NULL, m TEXT NOT NULL, s TEXT NOT NULL, w TEXT NOT NULL, b TEXT NOT NULL, v TEXT NOT NULL,
     first INTEGER NOT NULL, last INTEGER NOT NULL)`);
   sql.exec(`CREATE TABLE IF NOT EXISTS oops_days (day TEXT NOT NULL, id TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (day, id))`);
-  counters.set(sql, { until: 0, counts: new Map(), all: 0, day: "" });
+  counters.set(sql, { until: 0, counts: new Map(), all: 0, day: "", whole: 0 });
 }
 
 /**
@@ -80,11 +81,12 @@ export function recordOops(sql: SqlStorage, ip: string, body: Record<string, unk
   const c = counters.get(sql)!;
   if (now > c.until) Object.assign(c, { until: now + 600_000, all: 0 }), c.counts.clear();
   const mine = c.counts.get(ip) ?? 0;
-  if (mine >= 20 || c.all >= 300) return empty();
+  const day = calendar.format(now);
+  if (mine >= 20 || c.all >= 300 || (day === c.day && c.whole >= A_DAY)) return empty();
   c.counts.set(ip, mine + 1);
   c.all++;
+  c.whole = day === c.day ? c.whole + 1 : 1;
 
-  const day = calendar.format(now);
   const id = idOf(k, m, s, w);
   const old = sql.exec(`SELECT w, b, v FROM oops WHERE id = ?`, id).toArray()[0];
   if (old) sql.exec(`UPDATE oops SET m = ?, s = CASE WHEN ? = '' THEN s ELSE ? END, w = ?, b = ?, v = ?, last = ? WHERE id = ?`, m, s, s, tally(old.w, w), tally(old.b, b), tally(old.v, v), now, id);

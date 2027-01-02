@@ -33,7 +33,7 @@
   `bomb`（引线炸弹）、`bang`（炸开的一团，垫在人后面）、`camera`（举着的手机，配 `wave`）、`hat-red` `hat-blue` `cap-red` `cap-blue`（特工帽，队长的带墨镜）、
   三张脸 `face-stone` `face-hold` `face-burst`。网页里是 `<Stand>`（`site/src/party/stand/`）：几个人都站得下，后排从前排的空里露脸，名字不互相盖。
   加一样东西：`stand.py` 里画、`Stand.tsx` 的 `Wear` 加名字。追着镜头跑的六十个动作是网页现画的身体，头是玩家自己的（`party/shot/Poser.tsx`）。
-- `wheel/`：命运转盘每一格的小玩具（320）和盘心抬头看的骰子团子 `up` `upshut`（640）。脚本是 `scripts/art/wheel.py`：`python wheel.py 名字`，小样加 `--draft`。
+- `wheel/`：命运转盘每一格的小玩具（320；别的格子借 `thumb/` 的，单子在 `src/data/wheelPlays.ts` 和 `games/wheel/pictures.ts`）和盘心抬头看的骰子团子 `up` `upshut`（640）。脚本是 `scripts/art/wheel.py`：`python wheel.py 名字`，小样加 `--draft`。
 - `prop/`：游戏台面上的道具（`site/scripts/art/props.py`，网页里 `prop("bottle")`，`site/src/ui/props.ts`）：
   从正上方看的 `table` `bottle` `wheel` `hub` `flap`（网页转它们），`lid` `saucer`（盖子能掀），骰子六个面 `die-1`…`die-6` 和
   翻滚的 12 格 `tumble`，杯子分三层 `glass` `beer` `foam`（酒面能升降），签筒 `cup`、签 `stick` `stick-number` `stick-king`，

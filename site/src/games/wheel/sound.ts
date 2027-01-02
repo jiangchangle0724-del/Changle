@@ -126,7 +126,7 @@ export const wheelSfx = {
   },
 
   /** It stands still: what it landed on. (The stamp that follows brings its own slam and pour.) */
-  land(kind: "drink" | "all" | "pick" | "safe" | "truth" | "dare" | "again" | "custom" | "who", vol = 1) {
+  land(kind: "drink" | "all" | "pick" | "safe" | "truth" | "dare" | "again" | "custom" | "game" | "rule" | "who", vol = 1) {
     const b = bus();
     if (!b) return;
     duck(b, 1.1);
@@ -167,6 +167,21 @@ export const wheelSfx = {
       case "again":
         tone(b, { at, f: 420, f2: 1260, glide: 0.22, type: "triangle", peak: 0.12 * vol, attack: 0.01, decay: 0.26, wet: 0.3 });
         chord("marimba", [72, 79], 0.1, 0.2, 0.13, at + 0.12);
+        break;
+      case "game":
+        // a game: everybody up, two claps and off it goes
+        chord("marimba", [67, 72, 76, 79], 0.065, 0.2, 0.13);
+        for (const k of [0.34, 0.49]) clap(b, { at: at + k, peak: 0.15 * vol });
+        chord("steel", [76, 79, 84], 0, 0.5, 0.05, at + 0.64);
+        kick(b, { at: at + 0.64, peak: 0.45 * vol });
+        break;
+      case "rule":
+        // a rule: the gavel comes down twice, and that is that
+        for (const k of [0, 0.2]) {
+          kick(b, { at: at + k, peak: 0.6 * vol, tone: 1.3 });
+          strike(b, 392, [1, 2.3, 3.9], [1, 0.3, 0.12], [0.12, 0.08, 0.05], { at: at + k, peak: 0.16 * vol, wet: 0.3 });
+        }
+        chord("brass", [48, 55, 60], 0, 0.55, 0.05, at + 0.44);
         break;
       case "who":
         kick(b, { at, peak: 0.6 * vol, tone: 0.8 });

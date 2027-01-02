@@ -23,7 +23,8 @@ export function RowValue({ e, ledger, me, lang }: { e: Entry; ledger: Ledger; me
   const paid = e.kind === "expense" && paidInOf(e, ledger);
   const tone = part?.word === "rowLent" ? "is-owed"
     : part?.word === "rowBorrowed" ? "is-owing"
-    : part?.word === "rowOwn" || part?.word === "rowNone" ? "is-quiet" : "";
+    : part?.word === "rowOwn" ? "is-quiet"
+    : part?.word === "rowNone" ? "is-quiet is-none" : "";
   return (
     <span className="split-row-value">
       <span className="split-row-amount">
