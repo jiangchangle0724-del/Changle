@@ -58,7 +58,11 @@ await icon(512 - 2 * pad).flatten({ background })
   .extend({ top: pad, bottom: pad, left: pad, right: pad, background })
   .toFile(`${out}/assets/icon-maskable-512.png`);
 
-const licences = ["Unbounded", "Figtree"].map(async (name) => `${name} (font), SIL Open Font License 1.1\n\n${await readFile(`web/app/fonts/licences/${name}-OFL.txt`, "utf8")}`);
+// (the lists and the map first: that is what 「名单的来源和许可」 leads here for)
+const licences = [];
+licences.push(readFile("web/app/licences/places.txt", "utf8").then((text) => `Lists of businesses that cities in Canada publish\n\n${text}`));
+licences.push(readFile("web/app/licences/earth.txt", "utf8").then((text) => `The map: Natural Earth's coasts, and GeoNames' positions of towns\n\n${text}`));
+licences.push(...["Unbounded", "Figtree"].map(async (name) => `${name} (font), SIL Open Font License 1.1\n\n${await readFile(`web/app/fonts/licences/${name}-OFL.txt`, "utf8")}`));
 licences.push(readFile("node_modules/preact/LICENSE", "utf8").then((text) => `Preact, MIT License\n\n${text}`));
 licences.push(readFile("node_modules/pdfjs-dist/LICENSE", "utf8").then((text) => `PDF.js (pdfjs-dist), Apache License 2.0. Changed: its worker also passes on what a PDF spells out for a glyph.\n\n${text}`));
 for (const [name, file] of [["PDFium's JBIG2 and fax decoder, as PDF.js carries it", "JBIG2"], ["OpenJPEG, as PDF.js carries it", "OPENJPEG"]]) {
@@ -66,8 +70,6 @@ for (const [name, file] of [["PDFium's JBIG2 and fax decoder, as PDF.js carries 
 }
 licences.push(readFile("web/app/licences/onnxruntime.txt", "utf8").then((text) => `ONNX Runtime Web (onnxruntime-web), MIT License\n\n${text}`));
 licences.push(readFile("node_modules/pdfjs-dist/LICENSE", "utf8").then((text) => `PP-OCRv4 mobile (PaddleOCR), Copyright (c) 2016 PaddlePaddle Authors, Apache License 2.0. Changed: put in ONNX's form, made simpler, their weights kept in 16 bits.\n\n${text}`));
-licences.push(readFile("web/app/licences/places.txt", "utf8").then((text) => `Lists of businesses that cities in Canada publish\n\n${text}`));
-licences.push(readFile("web/app/licences/earth.txt", "utf8").then((text) => `The map: Natural Earth's coasts, and GeoNames' positions of towns\n\n${text}`));
 await writeFile(`${out}/licences.txt`, `心里有数 · MoneyLens: third-party fonts, code and lists, and their licences.\n\n${(await Promise.all(licences)).join("\n\n")}`);
 
 const first = async () => (await Promise.all(["web/app/fonts/fonts.css", "web/app/tokens.css", "web/app/styles.css"].map((file) => readFile(file, "utf8")))).join("\n");

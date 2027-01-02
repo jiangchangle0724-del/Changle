@@ -273,7 +273,7 @@ test("the server erases a vault only as far as the device had read it, where the
 test("a vault that was exported is erased only if that is all of it; else nothing goes, and it is said (the reviews of #1856)", async () => {
   const { db, open, mine, other } = await twoDevices();
   const erase = () => eraseExported(mine.ask, open, mine.store, mine.remote());
-  noteExport(open, mine.store, "transactions");
+  noteExport(open, mine.store, "transactions")();
   // the line is down: it cannot be known
   mine.net.down = true;
   assert.equal(await erase(), "unsure");
@@ -282,8 +282,14 @@ test("a vault that was exported is erased only if that is all of it; else nothin
   await other.line(20);
   assert.equal(await erase(), "newer");
   // or after it was answered, and before the erasure
-  noteExport(open, mine.store, "transactions");
+  noteExport(open, mine.store, "transactions")();
   mine.net.after = () => other.line(21);
+  assert.equal(await erase(), "newer");
+  // or while the phone's own sheet still held the file: what was exported is what it was made with
+  const given = noteExport(open, mine.store, "transactions");
+  await other.line(22);
+  assert.ok((await mine.store.sync(mine.remote())).ok);
+  given();
   assert.equal(await erase(), "newer");
   // a line whose account is not there cannot be written into an export at all
   const lost = async (add: boolean): Promise<void> => {
@@ -298,7 +304,7 @@ test("a vault that was exported is erased only if that is all of it; else nothin
   assert.equal(count(db, "vault"), 1, "nothing was erased by any of these");
   // what an export does not hold is no reason, even in the last moment: it is looked at again, and goes
   assert.ok((await mine.store.sync(mine.remote())).ok);
-  noteExport(open, mine.store, "transactions");
+  noteExport(open, mine.store, "transactions")();
   mine.net.after = async () => {
     assert.ok(other.store.add("export", BOOK, { id: newId(), what: "settings", made: "2026-11-02T10:00:00Z" }).ok);
     assert.ok((await other.store.sync(other.remote())).ok);
@@ -316,7 +322,7 @@ test("a vault nothing was exported from is erased at once, whatever other device
 
 test("a vault that is written to all the time is not erased behind an export's back, nor looked at for ever", async () => {
   const { db, open, mine, other } = await twoDevices();
-  noteExport(open, mine.store, "settings"); // (no line of it changes what the settings hold)
+  noteExport(open, mine.store, "settings")(); // (no line of it changes what the settings hold)
   let n = 40, looks = 0;
   const again = async (): Promise<void> => { looks++; await other.line(n++); mine.net.after = again; };
   mine.net.after = again;

@@ -22,31 +22,43 @@ export function statement() {
   return ["Date,Description,Withdrawals,Deposits,Balance", ...rows].join("\n");
 }
 
-/** In Safari, from the door to a home with something in it. */
+/** Over the page that signing in leads to, which is one large button (behind.ts): a tip of the phone's own may take the first tap. */
+export async function signIn(h, there) {
+  for (let n = 0; n < 5; n++) {
+    await h.wait(3000);
+    await h.glass({ do: "tap", x: 200, y: 450 });
+    if (await h.seen(there, 8000).catch(() => false)) return true;
+  }
+  return false;
+}
+
+/**
+ * In Safari, from the door to a home with something in it. Not pressed with the finger: a phone that has just been started
+ * puts tips of its own over the page, for some minutes, and this is only the way in.
+ */
 export async function begin(h) {
+  const press = (css) => h.js(`(document.querySelector(${JSON.stringify(css)}).click(), 1)`).catch(() => undefined);
   await h.open("/", { store: { "moneylens.lang": "zh" } });
   h.check(await h.seen("a[href='/enter']", 60000), "the door is there");
   await h.wait(1500);
-  // (the page is left by it, and cannot say that it felt the press)
-  await h.tap("a[href='/enter']").catch(() => undefined);
-  h.check(await h.seen(".consent-all input", 40000), "signed in, and asked to agree");
-  await h.tap(".consent-all label");
-  await h.until("document.querySelector('.consent-all input').checked", 4000);
-  await h.tap(".consent-go .btn");
+  await press("a[href='/enter']");
+  h.check(await signIn(h, ".consent-all input"), "signed in, and asked to agree");
+  await press(".consent-all input");
+  await h.until("document.querySelector('.consent-all input').checked && !document.querySelector('.consent-go .btn').disabled", 4000);
+  await press(".consent-go .btn");
   h.check(await h.seen("h1[data-home]", 40000), "a vault of one's own, with nothing in it yet");
   await h.wait(900);
   await h.calm();
-  await h.tap(".nav-import");
+  await press(".nav-import");
   h.check(await h.seen("#statement-file", 20000), "导入账单 is up");
   await h.js(`(() => { const all = new DataTransfer(), at = document.querySelector("#statement-file"); all.items.add(new File([${JSON.stringify(statement())}], "statement.csv", { type: "text/csv" })); at.files = all.files; at.dispatchEvent(new Event("change", { bubbles: true })); return 1; })()`);
   h.check(await h.seen(".import-go .btn-primary", 30000), "the statement is read");
   await h.wait(1200);
   await h.shot("safari-statement");
-  await h.tap(".import-go .btn-primary");
+  await press(".import-go .btn-primary");
   h.check(await h.until("!document.querySelector('.import-go') && !!document.querySelector('main .btn-primary, main .btn')", 20000), "and saved");
   await h.wait(3000);
   await h.shot("safari-saved");
   await h.js("([...document.querySelectorAll('main button')].find((one) => one.textContent.trim() === '好了')?.click(), 1)");
   h.check(await h.seen("h1[data-home]", 20000), "and the home again");
-
 }

@@ -29,10 +29,17 @@ export async function eraseNow(ask: Ask, vault: string, seen?: number): Promise<
 const holding = (store: Store, kind: ExportKind): string => (kind === "transactions" ? transactionsCsv(store, "en") : settingsJson(store, "2000-01-01"));
 /** What was exported from each open vault, in this page's memory alone and for no longer than the vault is open. */
 const made = new WeakMap<OpenVault, Map<ExportKind, string>>();
-/** An export was made: what it holds is remembered, to be held against the vault if that is to be erased. */
-export function noteExport(vault: OpenVault, store: Store, kind: ExportKind): void {
-  if (!made.has(vault)) made.set(vault, new Map());
-  made.get(vault)!.set(kind, holding(store, kind));
+/**
+ * An export is made: what it holds, as it is made. Called once the person has the file (a phone's own sheet stays open as
+ * long as they like, and the vault may have changed by then), it is remembered, to be held against the vault if that is to
+ * be erased.
+ */
+export function noteExport(vault: OpenVault, store: Store, kind: ExportKind): () => void {
+  const held = holding(store, kind);
+  return () => {
+    if (!made.has(vault)) made.set(vault, new Map());
+    made.get(vault)!.set(kind, held);
+  };
 }
 
 /** How often a vault that is being written to is looked at again before it is said that nothing can be known. */

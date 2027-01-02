@@ -63,6 +63,10 @@ export function FinanceIntro({ zh }: { zh: boolean }) {
         </span>
       </a>
       <p className="finance-note">{zh ? "演示不用登录，里面的账都是编的，什么都不会送到服务器。" : "No sign-in. The money in it is invented, and nothing is sent to the server."}</p>
+      {/* (whoever has an account there has come to open it: not at the foot of the page) */}
+      <a className="finance-open" href={`${MONEY}/`}>
+        {zh ? "已经受邀？打开心里有数" : "Invited? Open MoneyLens"}
+      </a>
       {/* (the demo's home as it looks) */}
       <div className={zh ? "finance-look finance-look-zh" : "finance-look"} aria-hidden="true" />
       <section aria-labelledby="finance-year">
@@ -90,9 +94,6 @@ export function FinanceIntro({ zh }: { zh: boolean }) {
             ? "还没开放。现在只有站长自己在用自己的账单试。试得放心了，打算先请一小批人来用。"
             : "Not yet. For now only the site's owner uses it, with his own statements. Once that has gone well, the plan is to invite a small group first."}
         </p>
-        <a className="finance-open" href={`${MONEY}/`}>
-          {zh ? "已经受邀？打开心里有数" : "Invited? Open MoneyLens"}
-        </a>
       </section>
     </div>
   );

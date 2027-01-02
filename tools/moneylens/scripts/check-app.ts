@@ -480,6 +480,27 @@ try {
   assert.equal(await page.getByRole("region", { name: "三步看清自己的钱", exact: true }).locator("ol > li").count(), 3);
   const begin = (await page.getByRole("button", { name: "导入第一份账单", exact: true }).boundingBox())!;
   assert.ok(begin.y + begin.height <= (await page.locator(".nav").boundingBox())!.y, "the first step is in sight before scrolling");
+  // Every other page of somebody who has only just begun says what will be on it, under a flower that has not opened, and leads
+  // to the import (Empty.tsx). And a budget can be set before there is any account: until 2 January 2027 a press on a category
+  // broke the page.
+  await page.getByRole("button", { name: "流水", exact: true }).click();
+  const bud = page.locator(".empty");
+  await bud.getByRole("heading", { name: "还没有交易", exact: true }).waitFor();
+  await screen(page, "empty-ledger");
+  await page.getByRole("button", { name: "预算", exact: true }).click();
+  await bud.getByRole("heading", { name: "还不知道你平常花多少", exact: true }).waitFor();
+  await page.getByRole("button", { name: /^现在就定，挑一类/ }).click();
+  await page.locator(".budget-row").filter({ hasText: "外食" }).click();
+  await page.locator(".budget-editor input").fill("200");
+  await screen(page, "empty-budgets");
+  await page.getByRole("button", { name: "取消", exact: true }).click();
+  for (const [name, said] of [["看板", "还没有交易"], ["年度报告", "还没有交易"], ["旅行", "还没看到出门的日子"]] as const) {
+    await place(page, name);
+    await bud.getByRole("heading", { name: said, exact: true }).waitFor();
+    await bud.getByRole("button", { name: "导入账单", exact: true }).waitFor();
+  }
+  await page.getByRole("button", { name: "首页", exact: true }).click();
+  await homeTitle(page).waitFor();
   const firstVault = (await standing(page)).vault!;
   const opens = times("vault/open");
   await page.reload();
@@ -576,7 +597,7 @@ try {
   await standalone(phone);
   watch(phone);
   await phone.goto(`${ORIGIN}/`);
-  await phone.getByText("在 Safari 里登录后再打开").waitFor();
+  await phone.getByText("在 Safari 里登录过，这里也要再登录一次。").waitFor();
   assert.equal(await phone.locator(".bar a[href='https://changle.ca/tools']").count(), 0);
   await phone.getByRole("link", { name: "用 changle.ca 账号登录" }).click();
   await homeTitle(phone).waitFor().catch(async (error: unknown) => { console.error("second device:", await phone.locator("main").innerText()); throw error; });
@@ -671,7 +692,7 @@ try {
   assert.equal((await standing(phone)).status, 401);
   const entries = times("session");
   await phone.reload();
-  await phone.getByText("在 Safari 里登录后再打开").waitFor();
+  await phone.getByText("在 Safari 里登录过，这里也要再登录一次。").waitFor();
   await foreground();
   await phone.getByRole("link", { name: "用 changle.ca 账号登录" }).waitFor();
   assert.equal(times("session"), entries, "a missing standalone session never redirects on its own");
@@ -755,6 +776,13 @@ try {
   assert.ok(!/cloudpebble/i.test(scripts) && !scripts.includes("snapshot(){return{seq:this.seq"), "the demo and MemoryRemote stay out of the app");
   const workerScript = source(readerFile);
   for (const word of ["BANKTRANLIST", "titulaire", "CCSTMTRS"]) assert.deepEqual([scripts.includes(word), workerScript.includes(word)], [false, true], word);
+  // (the way to it from a page with nothing on it yet)
+  await page.getByRole("button", { name: "流水", exact: true }).click();
+  await page.locator(".empty").getByRole("button", { name: "导入账单", exact: true }).click();
+  await title(page, "导入账单").waitFor();
+  await back(page);
+  await page.getByRole("button", { name: "首页", exact: true }).click();
+  await homeTitle(page).waitFor();
   await page.getByRole("button", { name: "导入账单" }).click();
   await title(page, "导入账单").waitFor();
   assert.equal(await page.evaluate("history.state?.moneylens"), "import");
@@ -778,7 +806,7 @@ try {
   // (and the two payment apps', which say how to get theirs)
   for (const said of ["怎么从网银下载账单", "怎么导出支付宝、微信账单"]) {
     await page.getByText(said, { exact: true }).click();
-    assert.equal(await page.locator(".drop-help[open] li:visible").count(), 4, said);
+    assert.equal(await page.locator(".drop-way[open] li:visible").count(), 4, said);
     await page.getByText(said, { exact: true }).click();
   }
   // (dropped on the picker, as from a computer's own file window: the same way in as choosing it)
@@ -976,8 +1004,8 @@ try {
   // (no cookie needed: the secret is the header) waits sealed, is listed with its name, opens into the same preview as
   // a chosen file, and is deleted; then the inbox is turned off. Nothing is saved, so the rest of the walk is unchanged.
   await page.getByRole("button", { name: "导入账单" }).click();
-  const inboxPanel = page.locator("section.inbox");
-  await inboxPanel.getByRole("heading", { name: "用邮件或分享菜单发账单" }).waitFor();
+  const inboxPanel = page.locator(".drop .inbox"), inboxRow = inboxPanel.locator("summary").first();
+  await inboxRow.filter({ hasText: "用邮件或分享菜单发账单" }).click();
   await inboxPanel.getByRole("button", { name: "打开", exact: true }).click();
   await inboxPanel.getByText("打开了。用下面的地址发账单。").waitFor();
   assert.match(await page.locator("#inbox-address").inputValue(), /^money\+[a-z2-7]{32}@changle\.test$/);
@@ -986,12 +1014,18 @@ try {
   const inboxSecret = (await page.locator("#inbox-header").inputValue()).replace(/^Bearer /, "");
   assert.match(inboxSecret, /^[a-z2-7]{32}$/);
   await screen(page, "inbox-on");
+  // (somebody who has just sent one asks whether it has come; and back from their mail it is looked for without being asked)
+  await inboxPanel.getByRole("button", { name: "刷新", exact: true }).click();
+  await inboxPanel.getByText("还没到。一般一两分钟就到，到了会自己出现在这里。", { exact: true }).waitFor();
   const postCard = (name: string): Promise<number> => page.evaluate(async ([secret, bytes, called]) => (await fetch("/inbox", { method: "POST", credentials: "omit", headers: { "Content-Type": "application/pdf", Authorization: `Bearer ${secret}`, "X-Name": encodeURIComponent(called as string) }, body: new Uint8Array(bytes as number[]) })).status,
     [inboxSecret, [...makePdf([{ runs: CARD_SUMMARY }, { runs: CARD_TABLE }])], name] as const);
   assert.equal(await postCard("invented-card.pdf"), 201);
+  const waiting = inboxPanel.locator(".inbox-drop");
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await waiting.getByText("invented-card.pdf").waitFor();
+  await inboxRow.filter({ hasText: "1 份等着导入" }).waitFor();
   await page.getByRole("button", { name: "首页", exact: true }).click();
   await page.getByRole("button", { name: "导入账单" }).click();
-  const waiting = inboxPanel.locator(".inbox-drop");
   await waiting.getByText("invented-card.pdf").waitFor();
   await waiting.getByText(/^快捷指令 · /).waitFor();
   await screen(page, "inbox-waiting");
@@ -1013,6 +1047,7 @@ try {
   await page.getByRole("button", { name: "好了", exact: true }).click();
   await homeTitle(page).waitFor();
   await page.getByRole("button", { name: "导入账单" }).click();
+  await inboxRow.click();
   await inboxPanel.getByText("还没收到账单。").waitFor();
   await inboxPanel.getByRole("button", { name: "关掉", exact: true }).click();
   await inboxPanel.getByText("关掉后地址和快捷指令都会失效，还没导入的账单会被删除。").waitFor();
@@ -1021,6 +1056,22 @@ try {
   assert.equal(await page.evaluate(async (secret) => (await fetch("/inbox", { method: "POST", credentials: "omit", headers: { "Content-Type": "application/pdf", Authorization: `Bearer ${secret}` }, body: "%PDF-1.4 invented" })).status, inboxSecret), 401);
   await page.getByRole("button", { name: "首页", exact: true }).click();
   console.log("IMP-10: the inbox turned on, a Shortcut-style PDF waiting sealed, opened into the preview, deleted, two taken together, turned off");
+  // Back after months away, the home shows the last months it knows of. A line written down today brings it up to now, with more
+  // of them than before; taken out again elsewhere, there are as many as there were, and the flowers, which are kept as they
+  // were last drawn, are theirs (until 2 January 2027 the home came back without any).
+  await page.locator(".months button").first().waitFor();
+  const knew = await page.locator(".months button").count();
+  await enterLine(page, { amount: "4.10", what: "INVENTED KIOSK" });
+  await until(page, `document.querySelectorAll(".months button").length > ${knew}`, "the home is up to now");
+  await place(page, "流水");
+  await page.locator("#ledger-search").fill("INVENTED KIOSK");
+  await page.locator(".line").filter({ hasText: "$4.10" }).locator(".line-head").click();
+  await page.getByRole("button", { name: "移除这一笔", exact: true }).click();
+  await page.locator(".line").filter({ hasText: "$4.10" }).waitFor({ state: "detached" });
+  await page.getByRole("button", { name: "首页", exact: true }).click();
+  await homeTitle(page).waitFor();
+  await until(page, `document.querySelectorAll(".months button").length === ${knew} && !!document.querySelector(".bloom-stage canvas")`, "and as it was before");
+  assert.deepEqual(errors.filter((line) => line.startsWith("TypeError")), [], "and its flowers with it");
   // A write that comes back 423: the vault was locked on the server meanwhile (here, told so from the page). What was
   // saved stays on this device and is said not to be on the server yet; opened again, the vault sends it.
   await page.getByRole("button", { name: "导入账单" }).click();
@@ -2284,6 +2335,28 @@ try {
   assert.deepEqual(exportedSettings.accounts.map((a: { name: string }) => a.name).sort(), ["Maple 支票", "Maple 信用卡", "Cedar 支票", "Cedar 信用卡"].sort());
   assert.ok(exportedSettings.categories.some((c: { id: string }) => c.id === "fees"));
   assert.deepEqual(exportedSettings.rules, []); assert.deepEqual(exportedSettings.aliases, []);
+  // (an iPhone's app on the home screen has no downloads, and would leave the page for one: the phone's own sheet takes the
+  // file, over the page. Put away again nothing was given, and nothing is noted or told)
+  const sheet = (puts: boolean): Promise<void> => page.evaluate(`(() => {
+    window.given = [];
+    for (const [name, value] of Object.entries({ standalone: true, canShare: () => true,
+      share: async ({ files: [file] }) => { window.given.push(file.name); if (${puts}) throw new DOMException("put away", "AbortError"); } })) Object.defineProperty(navigator, name, { configurable: true, value });
+  })()`);
+  let fetched = 0;
+  const counted = (): void => void fetched++;
+  page.on("download", counted);
+  await sheet(true);
+  await page.getByRole("button", { name: "导出交易（CSV）", exact: true }).click();
+  await until(page, "window.given.length === 1", "the phone's sheet takes the file");
+  await new Promise((done) => setTimeout(done, 300));
+  await toldOfExports(toldBeforePrivacy, 2, "a file that was put away again");
+  await sheet(false);
+  await page.getByRole("button", { name: "导出交易（CSV）", exact: true }).click();
+  await toldOfExports(toldBeforePrivacy, 3, "the phone's sheet");
+  assert.match(await page.evaluate<string>("window.given.join()"), /^moneylens-transactions-\d{4}-\d{2}-\d{2}\.csv$/);
+  assert.equal(fetched, 0, "and no download beside it");
+  page.off("download", counted);
+  await page.evaluate("for (const name of ['standalone', 'canShare', 'share']) delete navigator[name]");
   // each export is a record of the vault now (C26): it is sent with the rest, and the files are still made as before
   for (let tries = 0; times("sync/push") === settledPushes; tries++) {
     assert.ok(tries < 200, "never: the records of the exports were sent");
@@ -3607,6 +3680,17 @@ try {
     await finger("touchEnd");
     await until(home, 'window.pulled.some((said) => said.startsWith("done") && said.includes("已同步"))', "what the finger lay on is gone, and it syncs");
     await until(home, 'document.querySelector(".pull-sync").dataset.phase === "idle"', "and settles back");
+    // (the licences are a page of nothing but words. In a window of its own, as in a browser, it has no way out here: it comes in a sheet)
+    await home.getByRole("button", { name: "更多", exact: true }).click();
+    await home.locator(".foot a").click();
+    const words = home.locator("dialog[open] .words");
+    await words.filter({ hasText: /^心里有数 · MoneyLens/ }).waitFor();
+    assert.equal(living.pages().length, 1, "the licences opened a window of their own");
+    await screen(home, "licences-sheet-zh");
+    await home.getByRole("button", { name: "关掉", exact: true }).click();
+    await words.waitFor({ state: "detached" });
+    await home.goBack();
+    await home.locator(".spend-bar").first().waitFor();
     assert.deepEqual(requests, [], "sync stays in the demo room");
     // Freeze real meter growth mid-fill. Turning on Reduce Motion must expose
     // the final bar on the first frame, even if that animation never finishes.
@@ -4614,6 +4698,73 @@ try {
     await demo.getByText("账单上写着「Fast Food Restaurants」，按这个分的。", { exact: true }).waitFor();
     console.log("a bank's own kind of merchant files what an earlier export did not say, once");
 
+    // A payment to a credit card, as the account it left tells of it (cardpaid.ts; Steve, 1 January 2027). The card that got it is
+    // named, and it is in no sum a second time; one from before that card's first statement is what was spent; and what no card
+    // here got is asked about over the lines, once for all that are worded like it. (The demo's own card is known all along.)
+    {
+      const paying = await browser.newContext({ locale: "zh-CN", timezoneId: "America/Vancouver", viewport: { width: 390, height: 844 }, ignoreHTTPSErrors: true }), on = await paying.newPage();
+      await on.clock.setFixedTime(new Date("2027-01-10T12:00:00-08:00"));
+      const ofx = (card: boolean, number: string, lines: readonly (readonly [day: string, name: string, sum: number])[]): string => {
+        const list = lines.map(([day, name, sum], i) => `<STMTTRN><TRNTYPE>${sum < 0 ? "DEBIT" : "CREDIT"}<DTPOSTED>${day}120000<TRNAMT>${sum.toFixed(2)}<FITID>${day}${i}<NAME>${name}</STMTTRN>`).join("\n");
+        const from = `<BANKTRANLIST><DTSTART>${lines[0]![0]}<DTEND>${lines.at(-1)![0]}\n${list}</BANKTRANLIST>`, said = "<STATUS><CODE>0<SEVERITY>INFO</STATUS>";
+        return `${bankV1().slice(0, bankV1().indexOf("<OFX>"))}<OFX><SIGNONMSGSRSV1><SONRS>${said}<DTSERVER>20270110<LANGUAGE>ENG</SONRS></SIGNONMSGSRSV1>${card
+          ? `<CREDITCARDMSGSRSV1><CCSTMTTRNRS><TRNUID>1${said}<CCSTMTRS><CURDEF>CAD<CCACCTFROM><ACCTID>${number}</CCACCTFROM>${from}</CCSTMTRS></CCSTMTTRNRS></CREDITCARDMSGSRSV1>`
+          : `<BANKMSGSRSV1><STMTTRNRS><TRNUID>1${said}<STMTRS><CURDEF>CAD<BANKACCTFROM><BANKID>000<ACCTID>${number}<ACCTTYPE>CHECKING</BANKACCTFROM>${from}</STMTRS></STMTTRNRS></BANKMSGSRSV1>`}</OFX>`;
+      };
+      await on.goto(`${ORIGIN}/demo`);
+      await homeTitle(on).waitFor();
+      await on.getByRole("button", { name: "导入账单", exact: true }).click();
+      await on.setInputFiles("#statement-file", [
+        file("bank.ofx", ofx(false, "00012344567", [["20261020", "MASTERCARD PAYMENT 7788", -410.2], ["20261110", "VISA PAYMENT 1122", -240], ["20261120", "MASTERCARD PAYMENT 7788", -512.4], ["20261120", "WILLOW CORNER", -6.15], ["20261210", "VISA PAYMENT 1122", -260]])),
+        file("card.ofx", ofx(true, "5500000000007788", [["20261101", "WILLOW NOOK", -64], ["20261123", "PAYMENT - THANK YOU", 512.4], ["20261228", "ACME WIDGETS", -52]])),
+      ]);
+      await on.getByRole("button", { name: /^一起存进保险库/ }).click();
+      await on.getByRole("button", { name: "好了", exact: true }).click();
+      await on.getByRole("button", { name: "流水", exact: true }).click();
+      const asked = on.locator(".unfound-paid"), december = on.locator(".month").filter({ has: on.locator("#month-2026-12") }).locator(".month-out");
+      const out = async (): Promise<number> => Math.round(Number(/\$([\d,.]+)/.exec(await december.innerText())![1]!.replaceAll(",", "")) * 100);
+      await asked.getByText("写法一样的还有 1 笔，会一起改。", { exact: false }).waitFor();
+      await asked.filter({ hasText: "-$260.00" }).filter({ hasText: "VISA PAYMENT 1122" }).waitFor();
+      await screen(on, "card-payment-asked");
+      const before = await out();
+      await asked.getByRole("button", { name: "算成支出", exact: true }).click();
+      await on.getByText("算成支出了，写着「VISA PAYMENT」的也都这样算。", { exact: true }).waitFor();
+      await asked.waitFor({ state: "detached" });
+      assert.equal(await out(), before + 26000);
+      await on.getByRole("button", { name: "撤销", exact: true }).click();
+      await asked.waitFor();
+      assert.equal(await out(), before, "taken back, it is as it was");
+      await asked.getByRole("button", { name: "不算支出", exact: true }).click();
+      await asked.waitFor({ state: "detached" });
+      assert.equal(await out(), before);
+      await on.locator(".snack").getByRole("button").last().click();
+      await on.locator(".snack").waitFor({ state: "detached" });
+      // the account by itself: each payment says what became of it, and a day's sum has what was spent on it
+      await on.getByRole("button", { name: /·4567$/ }).click();
+      const line = (words: string, sum: string) => on.locator(".line").filter({ hasText: words }).filter({ hasText: sum });
+      assert.equal(await on.locator(".day").filter({ has: line("Willow Corner", "-$6.15") }).locator(".day-out").innerText(), "-$6.15");
+      for (const [words, sum, says, counts] of [
+        ["Mastercard", "-$512.40", "11 月 23 日收到了这笔。那张卡买的东西已经一笔笔算过支出，这里不再算，不会重复。", false],
+        ["Mastercard", "-$410.20", "信用卡的账单从 11 月 1 日才有，之前买了什么看不到，所以整笔算支出。", true],
+        ["Visa", "-$260.00", "12 月 10 日前后都没收到这笔。", false],
+      ] as const) {
+        const one = line(words, sum);
+        assert.equal(await one.getByText("不算支出", { exact: true }).count(), counts ? 0 : 1, `${sum}: whether it is counted is said`);
+        await one.locator(".line-head").click();
+        await one.locator(".line-paid").getByText(says, { exact: false }).waitFor();
+        await one.locator('.tile[aria-pressed="true"]').filter({ hasText: "还信用卡" }).waitFor();
+        await screen(on, `card-payment-${sum.replace(/\D/g, "")}`);
+        if (words === "Visa") {
+          // (and said otherwise in the line itself)
+          await one.locator(".line-paid").getByRole("button", { name: "算成支出", exact: true }).click();
+          await one.locator(".line-paid").getByText("照你说的，还的是没导入的卡，算成支出。", { exact: true }).waitFor();
+        }
+        await one.locator(".line-head").click();
+      }
+      await paying.close();
+      console.log("a payment to a card: found on it, before its first statement, or on none of them; asked about once, counted once, and taken back");
+    }
+
     // A card's statement says by when it has to be paid, and the least. It is in the preview, to check; after saving, with
     // the other card's, and for the phone's calendar; on the card; in the week before, among what there is to do; on its
     // day in the month's calendar; and what Ask says of it. Once the person says that it is paid, nothing asks for it.
@@ -5047,6 +5198,35 @@ try {
     await on.keyboard.press("Escape");
     await on.locator(".currency-pick").getByRole("button", { name: "CNY", exact: true }).waitFor();
     assert.equal(await came() - before, 0, "apart, each currency has its own month");
+    // (the way to write one down is there for the next, also while what was written last is still said; and a phone takes a canvas's
+    // memory back from a page it has put away, and gives it again: the flowers are made anew then, and are what they have become
+    // since the home came up, here a month of yuan that had only meals in it, and has groceries now)
+    await on.locator(".currency-pick").getByRole("button", { name: "CNY", exact: true }).click();
+    await on.locator(".snack").getByText("记好了：编造的火锅店 ¥50.00", { exact: true }).waitFor();
+    await enterLine(on, { amount: "300", what: "编造的菜场", under: "groceries", cash: "CNY" });
+    await on.locator(".snack").getByText("记好了：编造的菜场 ¥300.00", { exact: true }).waitFor();
+    const atRest = '!document.querySelector(".bloom-stage canvas").hasAttribute("data-moving")', drawn = `(() => {
+      const it = document.querySelector(".bloom-stage canvas"), small = document.createElement("canvas"), pen = small.getContext("2d");
+      small.width = small.height = 40;
+      it.dispatchEvent(new Event("redraw"));
+      pen.drawImage(it, 0, 0, 40, 40);
+      return Array.from(pen.getImageData(0, 0, 40, 40).data);
+    })()`;
+    await new Promise((done) => setTimeout(done, 600));
+    await until(on, atRest, "the flower has its new petals, and is at rest");
+    const flower = await on.evaluate(drawn) as number[];
+    await on.evaluate(`new Promise((done) => {
+      const it = document.querySelector(".bloom-stage canvas"), memory = it.getContext("webgl2").getExtension("WEBGL_lose_context");
+      it.addEventListener("webglcontextlost", () => setTimeout(() => memory.restoreContext(), 100), { once: true });
+      it.addEventListener("webglcontextrestored", () => setTimeout(done, 1600), { once: true });
+      memory.loseContext();
+    })`);
+    await until(on, atRest, "made anew, and at rest");
+    const anew = await on.evaluate(drawn) as number[], other = Array.from({ length: 1600 }, (_, i) => [0, 1, 2, 3].reduce((sum, k) => sum + Math.abs(anew[4 * i + k]! - flower[4 * i + k]!), 0)).filter((by) => by > 90).length;
+    // (the others it can be made of differ in some 850 of them; where it has turned to, in some 50)
+    assert.ok(other < 200, `made anew it is the same flower (${other} of its 1600 points are not)`);
+    await on.locator(".snack").getByRole("button", { name: "撤销", exact: true }).click();
+    await on.locator(".currency-pick").getByRole("button", { name: "CAD", exact: true }).click();
     await on.getByRole("button", { name: "说明 · 汇率", exact: true }).click();
     await money.getByLabel("换算后合在一起算").check();
     await on.keyboard.press("Escape");

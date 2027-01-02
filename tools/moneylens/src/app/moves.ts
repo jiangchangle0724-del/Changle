@@ -3,7 +3,7 @@
  * come in (`pairSavedMoves`), and where only one of the two reads like a move the person is asked (`unsureMoves`). How two
  * lines are told to be one move is core/transfers.ts; what the person answers is written in transactions.ts, `answerMove`.
  */
-import { classify } from "../core/classify";
+import { classify, haystack, isCardPaid, ruleMatches } from "../core/classify";
 import type { Account, Txn } from "../core/model";
 import { fold } from "../core/text";
 import { looksLikeMove, pairMoves, type Leg, type Pairing, type Told } from "../core/transfers";
@@ -35,24 +35,36 @@ function toldOf(store: Store): { told: (out: Leg, into: Leg) => Told | undefined
   return { told: (out, into) => (said.size ? said.get(`${like(out)}|${like(into)}`) : undefined), lines };
 }
 
+/** Does the person say that this line pays a card: chosen for it, or by a rule or a name of theirs? */
+function saysCard(store: Store): (t: Txn) => boolean {
+  const book = bookOf(store), rules = book.rules.filter((r) => isCardPaid(r.category)), named = book.aliases.some((a) => isCardPaid(a.category));
+  return (t) => t.amount < 0 && !book.cards?.has(t.account) && (isCardPaid(t.category)
+    || (t.category === undefined && ((rules.length > 0 && rules.some((r) => ruleMatches(r, t, haystack(t)))) || named) && isCardPaid(classify(t, book).category)));
+}
+
 /**
  * The pairs among the lines that may be a move's: of open accounts, neither paired nor kept apart, not cut into parts,
  * and not filed by the person's own choice, rule or merchant as anything but a move (CLS-1). `sure`: only among those that
- * can make a sure one, worded like a move or like one that was. Otherwise also those of an amount some worded line has,
- * each with whether what it was for is known (a shop, pay). Only these are classified: years of other lines are not.
+ * can make a sure one, worded like a move or like one that was, or said to pay a card. Otherwise also those of an amount
+ * some such line has, each with whether what it was for is known (a shop, pay). Only these are classified: years of other
+ * lines are not.
  */
 function movesIn(store: Store, sure: boolean): Pairing[] {
   const open = Object.fromEntries(accounts(store).filter((a) => !a.closed).map((a) => [a.id, a]));
   const lines = txns(store).filter((t) => t.pair === undefined && !t.unpaired && !t.splits?.length && open[t.account]);
   const key = (t: Txn) => `${open[t.account]!.currency}|${Math.abs(t.amount)}`;
-  const amounts = new Set(lines.filter((t) => looksLikeMove(t)).map(key));
+  const says = saysCard(store), cards = new Set(lines.filter(says)), paid = new Set([...cards].map(key));
+  const amounts = new Set([...lines.filter((t) => looksLikeMove(t)).map(key), ...paid]);
   const book = bookOf(store), before = toldOf(store);
 
   const free = lines.flatMap((t): Leg[] => {
-    if (!amounts.has(key(t)) || (sure && !looksLikeMove(t) && !(before.lines.size && before.lines.has(like(t))))) return [];
-    const filed = classify(t, book), move = filed.category === "transfer" || filed.category === "card-payment";
+    // (what such a payment became on its card can be worded in any way)
+    const card = cards.has(t), onCard = t.amount > 0 && book.cards!.has(t.account) && paid.has(key(t));
+    if (!amounts.has(key(t)) || (sure && !card && !onCard && !looksLikeMove(t) && !(before.lines.size && before.lines.has(like(t))))) return [];
+    const filed = classify(t, book), move = filed.category === "transfer" || isCardPaid(filed.category);
     if (!move && (filed.source === "user" || filed.source === "rule" || filed.source === "alias")) return [];
-    return [move || (filed.category === null && filed.source !== "back") ? t : { ...t, known: true }];
+    const free = move || (filed.category === null && filed.source !== "back") ? t : { ...t, known: true };
+    return [card ? { ...free, card } : free];
   });
   return pairMoves(free, open, { told: before.told }).filter((pair) => pair.sure === sure);
 }

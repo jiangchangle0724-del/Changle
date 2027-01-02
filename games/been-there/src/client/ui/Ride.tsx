@@ -24,7 +24,7 @@ import { sfx } from "../sound";
 import { serverNow } from "../store";
 import { reducedMotion } from "../motion";
 import { mapCam, type MapHand } from "./mapView";
-import { BEAT, noteStamp, stride, type RidePlan } from "./ridePlan";
+import { BEAT, beatsOf, noteStamp, stride, type RidePlan } from "./ridePlan";
 import { shotAt, type Shot } from "./rideCam";
 import { realStamp, stage } from "./stage3d";
 import { paintStamp } from "./stampPaint";
@@ -302,7 +302,7 @@ export function rowsOf(plan: RidePlan): Row[] {
   plan.legs.forEach((leg, j) => {
     const { at, per, cut } = T.legs[j];
     // A card that sends the token on comes up on its space, while the token waits there.
-    if (j > 0 && leg.by === "card") rows.push({ at: at - BEAT.pause * plan.pace + 40, kind: "card", space: leg.from, card: leg.card });
+    if (j > 0 && leg.by === "card") rows.push({ at: at - beatsOf(plan.q).pause * plan.pace + 40, kind: "card", space: leg.from, card: leg.card });
     if (!leg.steps) {
       rows.push({ at, kind: "stay", space: leg.from });
       return;
@@ -450,6 +450,8 @@ export function Ride({
     }, 60);
     // Choose once so the camera doesn't switch paths as models finish loading.
     const ride3d = !reduced && plan.legs[0].steps > 0 && wrapEl?.classList.contains("w3d");
+    /** How many spaces were walked before each stretch of the move. */
+    const walkedBefore = plan.legs.map((_, j) => plan.legs.slice(0, j).reduce((a, l) => a + l.steps, 0));
     const turnMs = (360 / N) * 1000 / TURN.max;
     // Sizes are read once (and again if the screen turns), never inside a frame: a read after the
     // frame's writes would make the browser lay the page out again on the spot.
@@ -616,7 +618,9 @@ export function Ride({
       if (plan.rolled && diceBox) {
         // (with the 3D board the dice are real ones thrown onto it, world3d/dice.ts: it's told the throw
         // and how long ago; the drawn pair is then the corner's readout, once they've landed)
-        stage.dice = { key: plan.key, values: plan.dice, t, seat: plan.seat, knock: dbl && t >= T.dice + 80 ? t - T.dice - 80 : null };
+        // (a computer's are down sooner: the same throw, run quicker)
+        const run = BEAT.dice / T.dice;
+        stage.dice = { key: plan.key, values: plan.dice, t: t * run, seat: plan.seat, knock: dbl && t >= T.dice + 80 ? t - T.dice - 80 : null };
         if (t >= T.dice) once("sum", () => sfx.result());
         // Doubles: the dice knock together and light up, and the call pops up (ui/Doubles.tsx).
         if (dbl && dblEl && t >= T.dice + 80)
@@ -626,8 +630,8 @@ export function Ride({
             sfx.doubles();
             if (phone) buzz(BUZZ.doubles);
           });
-        if (t > 340 && t < 340 + 200) once("c1", () => sfx.clack());
-        if (t > 540 && t < 540 + 200) once("c2", () => sfx.clack());
+        if (t * run > 340 && t * run < 340 + 200) once("c1", () => sfx.clack());
+        if (t * run > 540 && t * run < 540 + 200) once("c2", () => sfx.clack());
         const pop = t < T.dice ? 0 : clamp((t - T.dice) / 220, 0, 1);
         if (sum) {
           sum.style.opacity = pop ? "1" : "0";
@@ -676,7 +680,8 @@ export function Ride({
           once(`s${j}-${s}`, () => {
             if (t - (L.at + s * L.per) > 250) return;
             if (!reduced) pressSpace(r.svg, (((leg.from + leg.dir * s) % BOARD.length) + BOARD.length) % BOARD.length, j === plan.legs.length - 1 && s === leg.steps);
-            if (!quiet++) sfx.step();
+            // (the spaces of a card's move go on up from where the dice's left off)
+            if (!quiet++) sfx.step(walkedBefore[j] + s, j === plan.legs.length - 1 && s === leg.steps);
           });
         if (k >= leg.steps) {
           pos = lin = leg.from + leg.dir * leg.steps;

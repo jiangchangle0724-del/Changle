@@ -46,10 +46,12 @@ export function EraseNow({ ask, vault, open, back, erased, elsewhere, signedOut 
     })();
     return () => { alive.current = false; held?.release(); };
   }, [open]);
-  const exportFile = (kind: ExportKind): void => {
+  const exportFile = async (kind: ExportKind): Promise<void> => {
     if (!room) return;
-    if (!makeExport(open, room.store, kind)) return setProblem("privacyExportFailed");
-    setProblem(null);
+    const came = await makeExport(open, room.store, kind);
+    if (!alive.current) return;
+    setProblem(came === "failed" ? "privacyExportFailed" : null);
+    if (came !== "kept") return;
     told.current = false;
     // the record is written to this device's copy and sent with the rest; whether that works does not matter here
     void sendOn(room.store);
@@ -88,7 +90,7 @@ export function EraseNow({ ask, vault, open, back, erased, elsewhere, signedOut 
       {room && <section class="panel privacy-section" aria-labelledby="erase-export">
         <h2 class="sub" id="erase-export">{t("eraseExportFirst")}</h2>
         {whole === "part" && <p class="hint">{t("eraseExportPart")}</p>}
-        {whole === "asking" ? <p class="hint" role="status">{t("working")}</p> : <ExportButtons onExport={exportFile} />}
+        {whole === "asking" ? <p class="hint" role="status">{t("working")}</p> : <ExportButtons onExport={(kind) => void exportFile(kind)} />}
       </section>}
       <div class="field">
         <label class="field-label" for="erase-word">

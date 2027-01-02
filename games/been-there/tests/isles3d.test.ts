@@ -104,8 +104,9 @@ test("a city bought: its landmark springs up on its plate, past its height and b
   assert.deepEqual(b.isles.born, []);
   b.own("rio", 0);
   b.run(FRAME);
-  assert.deepEqual(b.isles.born.splice(0), ["rio"]);
-  assert.equal(b.see().cities.rio.color, TEAMS[0]);
+  assert.equal(b.see().cities.rio.color, TEAMS[0], "its plate at once");
+  // (half a second on, as the phone that bought it has gone over to look)
+  assert.deepEqual(b.isles.born, []);
   let most = 0;
   let flagAt = 0;
   let markAt = 0;
@@ -121,7 +122,8 @@ test("a city bought: its landmark springs up on its plate, past its height and b
     "at rest again",
   );
   assert.ok(most > 1.1 && most < 1.5, `past its height: ${most}`);
-  assert.ok(markAt > 0.1 && markAt < 0.5 && flagAt > markAt + 0.15, `the landmark at ${markAt.toFixed(2)} s, the flag at ${flagAt.toFixed(2)} s`);
+  assert.deepEqual(b.isles.born.splice(0), [{ id: "rio", color: TEAMS[0] }], "a little sand and a crown of sparks, once");
+  assert.ok(markAt > 0.5 && markAt < 0.85 && flagAt > markAt + 0.15, `the landmark at ${markAt.toFixed(2)} s, the flag at ${flagAt.toFixed(2)} s`);
   assert.equal(b.see().cities.rio.up, 1);
   // Mortgaged, the flag is halfway down; sold to another team, the landmark goes right round; given up, it's gone.
   b.own("rio", 0, true);

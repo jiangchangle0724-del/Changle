@@ -11,6 +11,7 @@ import type { OpenVault } from "../../../src/vault/crypto";
 import type { Store, Synced } from "../../../src/vault/sync";
 import { getLang, t, type Key } from "../i18n";
 import { amountText, Note, roundText, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
+import { Empty } from "./Empty";
 import { PeriodPick } from "./pickers";
 import { isDemo, openRoom, roomRemote, type Room } from "./room";
 import { monthName, monthText, Spend } from "./charts";
@@ -101,7 +102,7 @@ export function Overview({ vault, at, chosen, back, report, review, spent, locke
   return <Shell back={back} heading="overviewTitle">
     {!isDemo() && <SyncLine sync={sync} />}
     {!isDemo() && room.cache === "none" && <Note>{t("cacheNone")}</Note>}
-    {view.month === null ? <p class="lead">{t("overviewEmpty")}</p> : <>
+    {view.month === null ? (isDemo() || sync !== "working") && <Empty like="dining" title={t("nothingYet")} why={t("overviewEmpty")} /> : <>
       {/* (the month, chosen from the list or stepped through one at a time, in the order of time whatever the list's) */}
       <div class="overview-head">
       <PeriodPick id="overview-month" label="overviewMonth" value={view.month} periods={view.months} text={monthText} choose={(m) => (setMonth(m), chosen?.(m))} before="overviewMonthBefore" after="overviewMonthAfter" />

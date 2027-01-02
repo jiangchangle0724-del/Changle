@@ -14,8 +14,9 @@ import { tripsOf } from "../../../src/app/trips";
 import type { OpenVault } from "../../../src/vault/crypto";
 import type { Store, Synced } from "../../../src/vault/sync";
 import { getLang, t, type Key } from "../i18n";
-import { downloadText } from "./aside";
+import { giveFile } from "./aside";
 import { amountText, moneyText, Note, Shell, spaced, SyncLine, todayHere, useLang, type Sync } from "./common";
+import { Empty } from "./Empty";
 import { Figure } from "./figure";
 import { Chevron, MARK, Sign, signOf, Swatch } from "./glyphs";
 import { columnAt, useSize } from "./line";
@@ -207,20 +208,20 @@ function YearLines({ heading, lines, total, currency, year, span, open, at, onAt
 }
 
 /**
- * Makes a file of the year (`csv`: what is in it), notes that an export was made, and tells the server, which keeps a line
- * of it in the account's record (SEC-17, card C30; not waited for, as the Privacy page's). False when the file could not
- * be made (nothing noted or told then).
+ * Makes a file of the year (`csv`: what is in it) and, once the person has it, notes that an export was made, and tells the
+ * server, which keeps a line of it in the account's record (SEC-17, card C30; not waited for, as the Privacy page's).
+ * "put-away", "failed": as there, and nothing noted or told.
  */
-function exportYear(store: Store, csv: () => string, name: string, record: () => unknown): boolean {
+async function exportYear(csv: () => string, name: string, record: () => unknown): Promise<"kept" | "put-away" | "failed"> {
   try {
-    downloadText(csv(), name, "text/csv;charset=utf-8");
+    if (!(await giveFile(csv(), name, "text/csv;charset=utf-8"))) return "put-away";
   } catch {
-    return false;
+    return "failed";
   }
   countUsage("export-done");
   record();
   if (!isDemo()) void askOver()("vault/exported", { what: "transactions" });
-  return true;
+  return "kept";
 }
 
 /** `open`: the category whose months are shown, `table`: whether the whole table is. */
@@ -319,16 +320,17 @@ export function Report({ vault, Year, at, remember, spent, back, review, locked,
     const c = categories.find((c) => c.id === id);
     return c ? (getLang() === "zh" ? c.zh : c.en) : t("overviewUnsorted");
   };
-  const exportFile = (csv: () => string, name: string, record: () => unknown): void => {
-    if (!exportYear(store, csv, name, record)) return setProblem("reportExportFailed");
-    setProblem(null);
-    keep(store); // (the record of this export goes to the server with the rest)
+  const exportFile = async (csv: () => string, name: string, record: () => unknown): Promise<void> => {
+    const came = await exportYear(csv, name, record);
+    if (!alive.current) return;
+    setProblem(came === "failed" ? "reportExportFailed" : null);
+    if (came === "kept") keep(store); // (the record of this export goes to the server with the rest)
   };
   return <Shell back={back} heading="reportTitle" aside={view.year !== null && <Info topic="year" title={t("reportHow")}>{t("reportAbout")}</Info>}>
     {!isDemo() && <SyncLine sync={sync} />}
     {!isDemo() && room.cache === "none" && <Note>{t("cacheNone")}</Note>}
     {problem && <Note tone="error">{t(problem)}</Note>}
-    {view.year === null ? <p class="lead">{t("reportEmpty")}</p> : <>
+    {view.year === null ? (isDemo() || sync !== "working") && <Empty like="entertainment" title={t("nothingYet")} why={t("reportEmpty")} /> : <>
       <div class="overview-head">
         <PeriodPick id="report-year" label="reportYear" value={view.year} periods={view.years} text={(y) => y} choose={setYear} before="reportYearBefore" after="reportYearAfter" />
         {view.currencies.some((c) => c.spending.months.filter((n) => n > 0).length > 1) && <button type="button" class="btn btn-primary report-story" aria-haspopup="dialog" onPointerDown={() => void Year.preload().catch(() => {})} onClick={() => void Year.preload().catch(() => {}).then(() => tell(true))}>
@@ -399,9 +401,9 @@ export function Report({ vault, Year, at, remember, spent, back, review, locked,
         </section>;
       })}
       <TaxPanel store={store} year={view.year} time={taxes} open={tax} asked={at?.asked === true && at.year === view.year} onOpen={setTax} changed={() => keep(store)}
-        save={() => exportFile(() => taxCsv(taxes!, getLang(), (kind) => t(TAX_NAME[kind]), (id) => heldName(String(store.get(id)?.name ?? ""))), taxName(view.year!), () => recordTax(store, view.year!))} />
+        save={() => void exportFile(() => taxCsv(taxes!, getLang(), (kind) => t(TAX_NAME[kind]), (id) => heldName(String(store.get(id)?.name ?? ""))), taxName(view.year!), () => recordTax(store, view.year!))} />
       {told && <Year store={store} year={view.year} back={() => tell(false)} />}
-      <button type="button" class="btn btn-quiet report-export" onClick={() => exportFile(() => reportCsv(store, view.year!, getLang()), reportName(view.year!), () => recordExport(store, "transactions"))}>{t("reportExport")}</button>
+      <button type="button" class="btn btn-quiet report-export" onClick={() => void exportFile(() => reportCsv(store, view.year!, getLang()), reportName(view.year!), () => recordExport(store, "transactions"))}>{t("reportExport")}</button>
     </>}
   </Shell>;
 }

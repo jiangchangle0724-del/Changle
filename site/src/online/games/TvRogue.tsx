@@ -12,8 +12,10 @@ import { canSnatch, CUP_ALL, perRank, SNATCH_MS } from "../../data/rogue13";
 import { Hand, handSpot, type Held } from "../../games/rogueHand";
 import { Podium } from "../../games/rogueLog";
 import { gardenArt, GARDENS } from "../../games/rogueRound";
+import { CountOff, useCountSound } from "../../games/rogueSeats";
 import { Snatch, useSnatchSound } from "../../games/rogueSnatch";
 import { RoundTable } from "../../games/rogueTable";
+import { Trio } from "../../games/rogueTrio";
 import { awardsOf } from "../../games/rogueTitles";
 import type { RogueView } from "../../shared/protocol";
 import { usePenaltyText } from "../../store";
@@ -44,6 +46,7 @@ export default function TvRogue({ v, sound }: TvViewProps<RogueView>) {
   // the big screen speaks for the table, once its sound has been turned on
   useHostOnline(v, tb, { lang, custom }, { card: sound, power: sound, deck: sound });
   useCardSting(tb, sound);
+  useCountSound(v.line, sound, { lang, custom });
   const root = useRef<HTMLDivElement>(null);
   const hand = useRef<HTMLDivElement>(null);
   const top = useRef<DeckHandle>(null);
@@ -58,12 +61,14 @@ export default function TvRogue({ v, sound }: TvViewProps<RogueView>) {
   /** The words beside the table while no card stands there: a line, small, and one line big. */
   let small: ReactNode = null;
   let big: ReactNode = null;
+  /** and what comes after that, small again */
+  let then: ReactNode = null;
   let art: string | null = null;
   let clock: ReactNode = null;
   if (nose) {
     small = <>{who(nose.by)} {tx("喊的", "called it")}</>;
     big = tx("摸鼻子！", "Touch your nose!");
-    clock = <TvClock endsAt={nose.endsAt} total={6000} sound={sound} size={150} />;
+    clock = <TvClock endsAt={nose.endsAt} total={tb.pace.nose} sound={sound} size={150} />;
   } else if (shuffling) {
     small = tx("留着的牌都收回去了", "The kept cards are back in it");
     big = tx("新的一副牌", "A fresh deck");
@@ -73,7 +78,7 @@ export default function TvRogue({ v, sound }: TvViewProps<RogueView>) {
     small = who(gd.speaker);
     big = zh ? `说${tr(GARDENS[gd.kind]?.one ?? GARDENS[0].one)}` : `Name ${tr(GARDENS[gd.kind]?.one ?? GARDENS[0].one)}`;
     middle = (
-      <NetDial key={`${gd.speaker}-${gd.said}`} total={7000} endsAt={gd.endsAt}>
+      <NetDial key={`${gd.speaker}-${gd.said}`} total={tb.pace.garden} endsAt={gd.endsAt}>
         <img src={gardenArt(gd.kind)} alt="" draggable={false} />
         <em className="tabular" data-t={gd.said} />
       </NetDial>
@@ -82,7 +87,7 @@ export default function TvRogue({ v, sound }: TvViewProps<RogueView>) {
     small = tx("抢着按手机上的数字", "Race to tap the number on your phone");
     big = tx("抢！", "Grab it!");
     middle = (
-      <NetDial key={`g${v.grab.next}`} total={15000} endsAt={v.grab.endsAt}>
+      <NetDial key={`g${v.grab.next}`} total={tb.pace.grab} endsAt={v.grab.endsAt}>
         <strong className="tabular is-num">{v.grab.next}</strong>
       </NetDial>
     );
@@ -91,7 +96,7 @@ export default function TvRogue({ v, sound }: TvViewProps<RogueView>) {
     small = <>{tx("到", "")} {who(sv.speaker)}</>;
     big = tx("报数还是过？", "Say it, or pass?");
     middle = (
-      <NetDial key={sv.n} total={5200} endsAt={sv.endsAt}>
+      <NetDial key={sv.n} total={tb.pace.from} endsAt={sv.endsAt}>
         <strong className={tb.said?.pass ? "is-word" : "tabular"}>{tb.said ? (tb.said.pass ? tx("过", "pass") : tb.said.n) : ""}</strong>
         <span>{tx("刚才说的", "just said")}</span>
       </NetDial>
@@ -102,31 +107,28 @@ export default function TvRogue({ v, sound }: TvViewProps<RogueView>) {
   } else if (v.phase === "judge" && !up) {
     small = who(v.drawer);
     big = tx("来点输的人", "names the loser");
+  } else if (tb.drinking) {
+    // (慢慢来: the table waits for them, and the room can see who for)
+    const one = tb.drinking.length === 1 ? tb.drinking[0] : null;
+    art = one ? seatArt(colors[one] ?? 0, custom ? "wow" : "drink") : null;
+    small = custom ? tx("受罚", "Paying") : tx("在喝", "Drinking");
+    big = one ? who(one) : tx(`还有 ${tb.drinking.length} 个人`, `${tb.drinking.length} to go`);
+    then = tb.upNext && (one === tb.upNext ? (zh ? `${custom ? "罚" : "喝"}完就轮到 TA 抽` : "Then it's their turn") : zh ? <>{custom ? "罚" : "喝"}完轮到 {who(tb.upNext)}</> : <>Then {who(tb.upNext)}</>);
+    clock = v.rest && <TvClock endsAt={v.rest.until} total={v.rest.until - v.rest.from} sound={false} size={96} />;
   } else if (tb.idle && tb.upNext) {
+    const after = tb.beside(tb.upNext, 1);
     art = seatArt(colors[tb.upNext] ?? 0, "idle");
-    small = tx("轮到", "Next up");
+    small = tx("轮到", "Your turn,");
     big = who(tb.upNext);
+    then = after && after !== tb.upNext && (zh ? <>下一个 {who(after)}</> : <>Next: {who(after)}</>);
   }
 
   const marks = { ...tb.marks };
   if (tb.said) marks[tb.said.pid] = tb.said.pass ? tx("过", "pass") : tb.said.n;
   const card = up && v.card ? { ...v.card, key: tb.cardKey } : null;
   const line: ReactNode =
-    rule && (rule.kind === "left" || rule.kind === "right") && v.drawer
-      ? (() => {
-          const id = tb.beside(v.drawer, rule.kind === "left" ? -1 : 1);
-          return id ? (
-            zh ? (
-              <>
-                {rule.kind === "left" ? "左边" : "右边"}的 <strong>{name(id)}</strong> {custom ? "受罚" : "喝一口"}
-              </>
-            ) : (
-              <>
-                <strong>{name(id)}</strong>, on the {rule.kind}, {pay}
-              </>
-            )
-          ) : undefined;
-        })()
+    tb.trio
+      ? <Trio trio={tb.trio} nameOf={name} colorOf={(id) => colors[id] ?? 0} />
       : rule?.kind === "cup" && v.drawer
         ? cupLine(zh, custom, tb.kings, v.cup ?? 0, name(v.drawer))
         : undefined;
@@ -159,10 +161,11 @@ export default function TvRogue({ v, sound }: TvViewProps<RogueView>) {
             </div>
           ) : (
             !up && (
-              <div className="tvr-say" key={`${v.phase}-${light ?? ""}-${nose ? "n" : ""}`} lang={lang}>
+              <div className={`tvr-say ${tb.drinking ? "is-drinking" : ""}`} key={`${v.phase}-${light ?? ""}-${nose ? "n" : ""}-${tb.drinking ? "d" : ""}`} lang={lang}>
                 {art && <img src={art} alt="" draggable={false} />}
                 {small && <p>{small}</p>}
                 {big && <h1>{big}</h1>}
+                {then && <p className="tvr-then">{then}</p>}
                 {clock}
               </div>
             )
@@ -179,6 +182,7 @@ export default function TvRogue({ v, sound }: TvViewProps<RogueView>) {
             {!over && <Hand cards={cards} />}
           </div>
         </div>
+        {v.line && <CountOff people={seats} line={v.line} way="tv" />}
         <Fight v={v} colors={colors} sound={sound} custom={custom} />
         <Photo v={v} sound={sound} face={(id) => <SeatFace seat={seat(id)} size={44} />} name={name} art={(id) => seatArt(colors[id] ?? 0, "wow")} />
       </TvShow>

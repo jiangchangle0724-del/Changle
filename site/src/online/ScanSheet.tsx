@@ -10,7 +10,7 @@ import { goToTable, loadRoom } from "./door";
 import { readScan } from "./scan";
 import { Viewfinder } from "./Viewfinder";
 
-const LOOKING = { zh: "把桌上的二维码放进框里", en: "Fit the table's QR code in the frame" };
+const LOOKING = { zh: "对准二维码", en: "Aim at the QR code" };
 const FOREIGN = { zh: "这不是 changle.ca 的二维码", en: "That QR code isn't from changle.ca" };
 
 /**

@@ -18,6 +18,7 @@ import type { Lifted } from "./Accounts";
 import { askedLast, ledgerPositionIn, lineSheetStep, type LedgerPick, type LedgerPosition } from "./ledger-shared";
 import { useBrought, warmTabs } from "./screen";
 import { ALL, Budgets, Coming, Goals, Import, Ledger, More, Overview, Privacy, Report, Review, RulesNames, Sort, Trips, Worth } from "./screens";
+import { LicenceLink } from "./MonthCard";
 
 const LAID = ["import", "worth", "coming", "ledger", "sort", "review", "overview", "privacy", "budgets", "goals", "trips", "rules", "report", "more"] as const;
 /** The demo's places: those of an open vault but its devices, which it has none of. */
@@ -125,6 +126,6 @@ export function Demo({ vault, store }: { vault: OpenVault; store: Store }) {
           <Dashboard vault={vault} worth={() => lay("worth")} store={store} importing={() => moving("import")} ledger={(id, lifted) => moveTo(() => { go("ledger"); setAccount(id); setCard(lifted ?? null); })} overview={(m) => (setOverviewMonth(m), lay("overview"))} privacy={() => lay("privacy")} budgets={() => (setBudgetPosition(undefined), lay("budgets"))} goals={() => lay("goals")} sort={() => lay("sort")} review={(m) => (setMonth(m), lay("review"))} spent={spent} calendar={() => lay("coming")} taxes={taxes} />
         </section>}
     </main>
-    <footer class="foot"><a href="/licences.txt" target="_blank" rel="noopener noreferrer">{t("licences")}</a></footer>
+    <footer class="foot"><LicenceLink>{t("licences")}</LicenceLink></footer>
   </div></WaysTo.Provider>;
 }

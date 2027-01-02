@@ -52,7 +52,8 @@ const DOTS: Record<PenaltyCall["kind"], number> = { sip: 1, two: 2, full: 1, eve
 
 export type GameShellProps = {
   title: T;
-  rules: ReactNode;
+  /** (a function: something in it closes the sheet) */
+  rules: ReactNode | ((close: () => void) => ReactNode);
   onBack: () => void;
   children: ReactNode;
   penalty: PenaltyCall | null;
@@ -90,6 +91,8 @@ export type GameShellProps = {
   scene?: boolean;
   /** and its own button there in place of Continue (hold to drink) */
   drink?: ReactNode;
+  /** or only what Continue says there (whose turn it is then) */
+  doneWord?: string;
   /** the colour it is in for now, when that isn't the game's own (猜歌名: the record's) */
   gel?: string;
 };
@@ -125,6 +128,7 @@ export function GameShell({
   names: stampNames,
   scene = false,
   drink,
+  doneWord,
   gel,
   counted: already = false,
 }: GameShellProps) {
@@ -293,10 +297,10 @@ export function GameShell({
           <span>{ui("language")}</span>
           <LangTab />
         </div>
-        <div className="rules-text">{rules}</div>
+        <div className="rules-text">{typeof rules === "function" ? rules(() => setRulesOpen(false)) : rules}</div>
       </Sheet>
       <GameTally open={tallyOpen} game={game ?? undefined} dots={dots} acts={acts} gel={gel ?? run?.gel} recap={typeof recap === "function" ? recap(() => setTallyOpen(false)) : recap} sofar={sofar} onKeep={() => setTallyOpen(false)} onAgain={again} onNext={next} onLeave={() => leave()} />
-      <PenaltyStamp call={penalty} onDone={onPenaltyDone} figure={figure} company={company} names={stampNames} scene={scene} actions={drink} />
+      <PenaltyStamp call={penalty} onDone={onPenaltyDone} figure={figure} company={company} names={stampNames} scene={scene} actions={drink} doneWord={doneWord} />
       <ScreenHints lang={lang} onMore={() => setBigger(true)} />
       {bigger !== undefined && (
         <LateSheet open={bigger} onClose={() => setBigger(false)}>

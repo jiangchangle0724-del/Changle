@@ -1,14 +1,15 @@
 import { cardAt, freshest, placeOf, placesOf, type CardKind } from "../data/truthFestive";
 import type { T } from "../i18n";
 import { shuffle } from "../lib/random";
+import { tongueOf, type Tongue } from "../shared/tongue";
 import { packMet, unpackMet, type Met } from "../shared/truthMet";
 
 /* ---------- where a card's words may break ---------- */
 
 /** what belongs to the word before it: a line never starts with these */
-const CLINGS = /^(?:[的地得了着过们吗呢吧啊嘛呀个次秒分圈口下遍张句件杯样式]|[里后时史]$)/;
+const CLINGS = /^(?:[的地得了着过们吗呢吧啊嘛呀个次秒分圈口下遍张句件杯样式]|[里内后时史]$)/;
 /** a bare number, an opening quote: a line never ends on these */
-const HANGS = /[\d〇一二两三四五六七八九十几半（“「《]$/;
+const HANGS = /[\d〇一二两三四五六七八九十百几半（“「《]$/;
 /** a word of one character (谁, 最, 和, half of a word the dictionary doesn't know): it goes with what follows */
 const ALONE = /^[\u4e00-\u9fff]$/;
 /** words of these cards that a browser's dictionary cuts in two, and a few words somebody says (“我没生气”): those stay on one line */
@@ -19,7 +20,7 @@ const KNOWN = new RegExp(
     "一夜情|上过床|家里人|全家人|在座|大方|认罚|只许|亲不亲|下一[轮次个任]",
     // 特辣, the big batch (2026-12-25)
     "有没有|(?:如果|要是)有人|什么事|哪件事|没人|最?好[看听]|亲一下|亲上[去了]?|一张床上?|睡一晚|下不了[床口]|下得去手|撩到手|想歪|洗完澡|说不出[去来]|做到一半|停下来|回消息|一样一样|头脑一热|关了灯|自己家",
-    "(?:手臂|脖子|锁骨|肚子|大腿|枕头|墙|身|手|脸)[上边]|桌面上|飞机上|办公室|电影院|俯卧撑|番茄酱|洗衣机|说明书|新闻联播|开场白|木头人|悄悄话|清纯|右滑|勾引|举手|对视|站好",
+    "(?:手臂|脖子|锁骨|肚子|大腿|枕头|桌子|椅子|墙|身|手|脸)[上边]|桌面上|飞机上|办公室|电影院|俯卧撑|番茄酱|洗衣机|说明书|新闻联播|开场白|木头人|悄悄话|清纯|右滑|勾引|举手|对视|站好",
     "一本正经|面对面|脸贴着脸|感觉到|倒数到一|打个结|下摆|不用手|下楼|[你他]们俩|[写说]一个[字词]",
     // from around the world (2026-12-26)
     "数据线|是非题|便利店|不出声|回忆录|巧克力棒|弯子|看得上|挡得住|眼睛|壁咚|朱丽叶|新外号|小要求|睁开眼|裤腿|空瓶子|牙印|留得下|小东西|两边脸上|见不得光|打拍子|只手",
@@ -27,6 +28,8 @@ const KNOWN = new RegExp(
     "没人猜中|猜不中|猜中|全桌猜|画出来|画完|不许说话|不许写字|不许指|画一张|一幅画|一段|苦情戏|宫斗戏|吻戏|最后一个|野生动物|纪录片|解说员?|三种演法|三种状态|讲解员|一件展品|开直播|当商品|卖出去|霸总|秘书|多霸道|偷看|陌生人|不请自来|侍卫|贵妃|簪子|体温预报|一间房|一张床|演技|一人一种|输的人|停电了|抱上去|吸血鬼|贴到最近|私教课|扶着|捧住|图书馆|情书|最轻|脸红|腿上|背上画|全凭感觉|闭上眼睛|闭着眼睛|分手|床头抽屉|晚归|等门|一遍比一遍|哪一遍",
     // 猜歌名 (2026-12-31)
     "一首都没|不到两首|最近听过|捏肩膀|一个问题|慢歌|副歌",
+    // 走心, 动起来 and the hundred countries (2027-01-01)
+    "平板支撑|仰卧起坐|一颗痣|一道疤|一家店|一间教室|一杯水|三、二、一|压住|那么多|贴着身|[哪这那]句话|家乡的话|一个一个|一点一点|一处一处|脚抵着脚|这桌人|都没(?:猜)?中|大拇指|并排躺下",
   ].join("|")})`,
 );
 let segmenter: Intl.Segmenter | null = null;
@@ -203,11 +206,19 @@ export function breakLines(marks: string, room: number, measure: (s: string) => 
   return out;
 }
 
+/**
+ * What says which card is up, at a table: its words in the language it was written in. One the table wrote can get its
+ * other half a moment later, and is still the same card.
+ */
+export const cardSays = (v: { prompt: T | null; wrote?: "zh" | "en" }): string | undefined => v.prompt?.[v.wrote ?? "zh"];
+
 /* ---------- what one phone keeps between games ---------- */
 
-export type OwnCard = { id: string; k: "truth" | "dare"; text: string };
+/** `lang`: what it was written in; `too`: the same in the other language ("": there is none), once it has been asked for (lib/tongues.ts) */
+export type OwnCard = { id: string; k: "truth" | "dare"; text: string; lang?: Tongue | null; too?: string };
+/** What one was written in (`names`: everybody here; one kept from before 2027-01-02 never said). */
+export const ownLang = (c: OwnCard, names: readonly string[]): Tongue | null => (c.lang === undefined ? tongueOf(c.text, names) : c.lang);
 export const OWN_MAX = 40;
-export const OWN_TEXT = 60;
 const OWN_KEY = "changle.truth.own.v1";
 const SEEN_KEY = "changle.truth.seen.v1";
 const MET_KEY = "changle.truth.met.v2";
@@ -220,6 +231,7 @@ export function readOwn(): OwnCard[] {
     if (!Array.isArray(list)) return [];
     return list
       .filter((c): c is OwnCard => !!c && typeof c === "object" && typeof c.id === "string" && typeof c.text === "string" && (c.k === "truth" || c.k === "dare"))
+      .map(({ id, k, text, lang, too }) => ({ id, k, text, ...(lang === "zh" || lang === "en" || lang === null ? { lang } : {}), ...(typeof too === "string" ? { too } : {}) }))
       .slice(0, OWN_MAX);
   } catch {
     return [];
