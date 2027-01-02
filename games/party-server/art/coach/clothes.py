@@ -342,15 +342,16 @@ def tee_body(P):
     return smax(smin(trunk(P, -0.004, -0.008), seat(P, -0.0015), 0.050), 0.930 - P[:, 1], 0.006)
 
 
-def undershirt(neck=0.0580):
-    """what shows of it in front, between the two sides of what's worn open over it, and the band its neck is bound with"""
+def undershirt(neck=0.0580, wide=0.070):
+    """what shows of it in front, between the two sides of what's worn open over it, and the band its neck is bound with. wide: how far to each
+    side it goes (no further than it has to: with an arm up it would come out under the arm)"""
     def hole(P):
         q = turned(P, (0, 1.392, -0.014), rx(0.30))
         return np.maximum(np.hypot(q[:, 0] / 1.06, q[:, 2]) - neck - 0.006, -0.030 - q[:, 1])
 
     def f(P):
         d = smax(smax(tee_body(P), -hole(P), 0.005), P[:, 1] - 1.398, 0.004)
-        return np.maximum(d, np.maximum(np.abs(P[:, 0]) - 0.112, -0.030 - P[:, 2]))
+        return np.maximum(d, np.maximum(np.abs(P[:, 0]) - wide, -0.030 - P[:, 2]))
 
     def band():
         a = np.linspace(-1.20, 1.20, 41)
@@ -676,7 +677,7 @@ def blazer(low=1.090, hem=0.800, shawl=True):
 
 def shirt_front(collar_open=False, tie=None):
     """what shows of a shirt under a jacket: its front, its collar, a bow tie or buttons"""
-    out = [*undershirt(0.0520), shirt_collar(tee_body, 0.42 if collar_open else 0.17, 0.064 if collar_open else 0.050, 0.020)]
+    out = [*undershirt(0.0520, 0.112), shirt_collar(tee_body, 0.42 if collar_open else 0.17, 0.064 if collar_open else 0.050, 0.020)]
     zs = [(y, front_of(tee_body, 0, y)) for y in (1.330, 1.275, 1.220, 1.165)]
 
     def studs(P):
@@ -848,6 +849,7 @@ def tang(hem=0.830, robe=False, tails=False):
             skirt = np.maximum(q * w * 0.80, y - HIP - 0.02)
             a = np.arctan2(P[:, 0], P[:, 2])
             d = smin(d, skirt - 0.006 * ramp(HIP, HIP - 0.3, y) * np.sin(7 * a + 0.6), 0.060)
+            d = over_seat(P, d, 0.034)
         return d - side_folds(P, 1.10, 0.0024)
 
     SL = [(-0.05, 0.0390), (-0.01, 0.0480), (0.05, 0.0530), (0.16, 0.0540), (0.29, 0.0540), (0.42, 0.0550), (0.500, 0.0570)]
@@ -1096,9 +1098,10 @@ def leg(P, s, radii, crease=0.0042, seed=0.0, low=1.3, pressed=0.0):
     return smax(smax(off - g, t - x[-1], 0.006), x[0] - t, 0.010)
 
 
-def trousers(radii, top=0.074, crease=0.0042, low=1.3, gathered=True, open_=None, pressed=0.0):
+def trousers(radii, top=0.074, crease=0.0042, low=1.3, gathered=True, open_=None, pressed=0.0, ease=0.006):
+    """ease: how much room there is at the seat"""
     def f(P):
-        d = seat(P, 0.006)
+        d = seat(P, ease)
         X = mirror(P)
         a = np.arctan2(X[:, 0] + 0.004, P[:, 1] - (HIP - 0.105))
         r = np.hypot(X[:, 0], P[:, 1] - (HIP - 0.105))
@@ -1196,7 +1199,7 @@ def bare_legs(frm=0.06):
 
 def shorts(end=0.210, wide=0.098, belted=True):
     radii = [(-0.06, 0.0560), (-0.01, 0.0780), (0.05, 0.0890), (0.14, 0.0920), (end, wide)]
-    f = trousers(radii, crease=0.0, open_=0.0065)
+    f = trousers(radii, crease=0.0, open_=0.0065, ease=0.0125)
     return [("pants", "pants", f, (-0.26, 0.58, -0.20), (0.26, 1.0, 0.20), 0.0032, 5200, "pants", None), *([waistband("waist", rib="trunk")] if belted else []), *bare_legs(end - 0.09)]
 
 

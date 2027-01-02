@@ -356,7 +356,7 @@ export class Teacher {
       uFlash: { value: new Vector4(1, 1, 1, 0) },
       uLegs: { value: Array.from({ length: 8 }, () => new Vector4()) },
       // (a robe goes down over the thighs, and a leg put out to the side fills its trousers)
-      uHang: { value: suit.slots.includes("apron") ? 0.012 : suit.slots.includes("pants") ? (Math.abs(hems.x) < 0.72 ? 0.019 : 0.006) : 0 },
+      uHang: { value: suit.slots.includes("apron") ? 0.012 : suit.slots.includes("pants") ? (Math.abs(hems.x) < 0.72 ? 0.019 : 0.006) : 0.008 },
     };
     this.h = headUniforms(skull);
     this.s = hairUniforms();

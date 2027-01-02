@@ -189,7 +189,10 @@ def pants_w(v):
         out[:, N["kh" + s]] += k * th * kh
         out[:, N["kn" + s]] += k * th * lo
         rest = rest - k
-    out[:, N["hips"]] += np.clip(rest, 0, 1)
+    # (their top goes with the belt: hem_w)
+    up = np.clip(rest, 0, 1) * 0.62 * ramp(0.900, 0.985, v[:, 1])
+    out[:, N["hips"]] += np.clip(rest, 0, 1) - up
+    out[:, N["spine"]] += up
     return out
 
 
