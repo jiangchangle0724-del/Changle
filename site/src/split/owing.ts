@@ -42,18 +42,27 @@ export function stillOwing(l: Ledger, me: string | undefined, everyone: boolean)
 /** All that one of them has left to transfer now, interest and all. */
 export const leftOf = (l: Ledger, o: Owing, now: number) => o.steps.reduce((sum, s) => sum + dueNow(l, s, now), 0);
 
-/** 代付 (cover.ts): of what somebody is asked to transfer, whose is in it, or that it all is; nothing to say otherwise. */
+/**
+ * 代付 (cover.ts): of what somebody is asked to transfer, whose is in it, or that it all is; nothing to say otherwise. More
+ * than all of it is theirs when whoever pays is owed something themselves: then that it comes off.
+ */
 export function withThem(l: Ledger, steps: Step[], lang: Lang): string | undefined {
   const theirs = new Map<string, number>();
   for (const s of steps)
     for (const { id, by } of s.changed ?? []) {
       const e = l.entries.find((x) => x.id === id);
-      if (by > 0 && e?.kind === "expense" && e.covers && headOf(l, e.payer) === s.from) theirs.set(e.payer, (theirs.get(e.payer) ?? 0) + by);
+      if (e?.kind === "expense" && e.covers && headOf(l, e.payer) === s.from) theirs.set(e.payer, (theirs.get(e.payer) ?? 0) + by);
     }
-  if (!theirs.size) return undefined;
-  const who = [...theirs.keys()].map((id) => l.members.find((m) => m.id === id)?.name ?? "").join(say(lang, "nameAnd"));
-  const amount = [...theirs.values()].reduce((sum, n) => sum + n, 0);
-  return amount < steps.reduce((sum, s) => sum + s.amount, 0) ? say(lang, "remindTextWith", { who, amount: money(amount, l.currency, lang) }) : say(lang, "remindTextTheirs", { who });
+  const [owe, owed] = [[...theirs].filter(([, by]) => by > 0), [...theirs].filter(([, by]) => by < 0)];
+  if (!owe.length) return undefined;
+  const sum = (of: number[]) => of.reduce((a, n) => a + n, 0);
+  const names = (ids: string[]) => ids.map((id) => l.members.find((m) => m.id === id)?.name ?? "");
+  const [amount, all] = [sum(owe.map(([, by]) => by)), sum(steps.map((s) => s.amount))];
+  const said = { who: names(owe.map(([id]) => id)).join(say(lang, "nameAnd")), amount: money(amount, l.currency, lang) };
+  if (amount < all) return say(lang, "remindTextWith", said);
+  if (amount === all) return say(lang, "remindTextTheirs", said);
+  const whose = [...(all < sum([...theirs.values()]) ? [say(lang, "youInList")] : []), ...names(owed.map(([id]) => id))].join(say(lang, "nameAnd"));
+  return say(lang, "remindTextLess", { ...said, whose, less: money(amount - all, l.currency, lang) });
 }
 
 /** The most transfers a reminder says how to pay, each: past it a mail could be longer than the site's mail door takes. */

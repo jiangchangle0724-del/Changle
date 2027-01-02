@@ -1,11 +1,11 @@
 /**
  * 这一笔, to read: a tap on an expense where nothing can be changed, in a 查看链接 or a locked ledger (looking.ts has what is
- * in it). What it came to, then what whoever looks wants to know first, whether they are in on it and for how much;
- * who paid, and everyone with their part; who isn't in on it; by its receipt, who had which line (Claim.tsx); and, for
- * those in the ledger, the receipt itself (`photos`: a 查看链接's key doesn't open those).
+ * in it). What it came to, then what whoever looks wants to know first, whether they are in on it and for how much; the
+ * receipt itself, where there is one (Steve, 2027-01-02: 别的玩家点进去某个账单，应该能看到我上传的receipt); who paid, and everyone
+ * with their part; who isn't in on it; and by its receipt, who had which line (Claim.tsx).
  */
 import { CircleSlash2 } from "lucide-react";
-import { useRef } from "react";
+import { useRef, type ReactNode } from "react";
 import type { Lang } from "../i18n";
 import { sizeClass } from "../tools/money";
 import { Sheet } from "../ui/Sheet";
@@ -23,30 +23,24 @@ import { say } from "./words";
 
 const NONE: string[] = [];
 
-export function LookSheet({ ledger, id, me, lang, photos = false, onClose }: { ledger: Ledger; /** the expense open; null: none */ id: string | null; me: string | undefined; lang: Lang; /** this phone is in the ledger, and can read its photos */ photos?: boolean; onClose: () => void }) {
+export function LookSheet({ ledger, id, me, lang, onClose }: { ledger: Ledger; /** the expense open; null: none */ id: string | null; me: string | undefined; lang: Lang; onClose: () => void }) {
   const found = ledger.entries.find((e): e is Expense => e.id === id && e.kind === "expense" && e.gone === undefined);
   // (what was open stays drawn while the sheet slides away)
   const last = useRef(found);
   if (found) last.current = found;
   const e = last.current;
-  const { tiles, viewer } = usePhotoTiles({ open: !!found, ledger: ledger.id, files: (photos && e?.files) || NONE, lang });
+  const { tiles, viewer } = usePhotoTiles({ open: !!found, ledger: ledger.id, files: e?.files ?? NONE, lang });
   return (
     <>
       <Sheet open={!!found} onClose={onClose} lang={lang} category="tool" title={e ? (calledOf(e, lang) ?? say(lang, "noNote")) : ""}>
-        {e && <Looked e={e} ledger={ledger} me={me} lang={lang} />}
-        {tiles && (
-          <>
-            <h3 className="split-subhead">{say(lang, "photos")}</h3>
-            {tiles}
-          </>
-        )}
+        {e && <Looked e={e} ledger={ledger} me={me} lang={lang} tiles={tiles} />}
       </Sheet>
       {viewer}
     </>
   );
 }
 
-function Looked({ e, ledger, me, lang }: { e: Expense; ledger: Ledger; me: string | undefined; lang: Lang }) {
+function Looked({ e, ledger, me, lang, tiles }: { e: Expense; ledger: Ledger; me: string | undefined; lang: Lang; tiles: ReactNode }) {
   const { paid, shared, out } = lookAt(e, ledger, me);
   const sum = (n: number) => money(n, ledger.currency, lang);
   const total = signedMoney(e.refund ? -e.amount : e.amount, ledger.currency, lang);
@@ -96,6 +90,13 @@ function Looked({ e, ledger, me, lang }: { e: Expense; ledger: Ledger; me: strin
             </>
           )}
         </p>
+      )}
+      {/* (over the people: a table of fifteen is a screen and a half of them) */}
+      {tiles && (
+        <>
+          <h3 className="split-subhead">{say(lang, "photos")}</h3>
+          {tiles}
+        </>
       )}
       <h3 className="split-subhead">{say(lang, e.refund ? "payerRefund" : "payer")}</h3>
       {people(paid)}

@@ -89,9 +89,12 @@
 // of its own, which the phones make from the ledger's key (so every one of them makes the same link,
 // and making it again changes nothing), sent by whoever holds the key in the VIEW_HEADER (PUT
 // .../view); the server keeps its fingerprint. In the KEY_HEADER it reads the ledger (GET, as it
-// stands, not its changes since) and nothing else: no changes, no files, no invitations, no reading
-// receipts, no live connection ("key", 403, like any key that doesn't open the ledger). A locked
-// ledger can have one (it isn't a change to the ledger). The owner changing the key lets it go too.
+// stands, not its changes since), and a photo that is on one of its expenses (GET .../files/<file>;
+// Steve, 2027-01-02: whoever opens an expense should see the receipt he sent. One taken off, or on a
+// deleted expense, is "gone", 404, for it), and nothing else: no changes, no list of files, no
+// invitations, no reading receipts, no live connection ("key", 403, like any key that doesn't open
+// the ledger). A locked ledger can have one (it isn't a change to the ledger). The owner changing the
+// key lets it go too.
 // What it reads is the ledger without anyone's 收款方式 (a member's `pay`): that is for the people
 // paying them, not for everyone a link reaches (2026-11-26).
 //

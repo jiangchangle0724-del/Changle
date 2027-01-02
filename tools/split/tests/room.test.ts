@@ -420,6 +420,19 @@ test("a 查看链接: its key lets people look, and does nothing else", () => {
     "and nothing else: no changes, no record, no files, no making another",
   );
   assert.ok(room.snapshot()!.seq === 1 && !("view" in room.snapshot()!.ledger), "nothing in the ledger, or its record, says it was made");
+  // (Steve, 2027-01-02: the receipt on an expense, too; one on no expense, taken off one, or on a deleted one, no)
+  const said = { payer: "s", amount: 3000, note: "", split: { how: "equal", among: ["s", "w", "m"] } };
+  const gone = { ok: false, error: "gone" }, f2 = { id: "f-0000002", size: 9_000, type: "image/png", by: "u2", at: NOW + 2 };
+  room.stored(f2);
+  assert.deepEqual([room.showFile("view", "f-0000002"), room.showFile("view", "nope"), room.showFile("key", "f-0000002").ok], [gone, gone, true], "a photo on no expense: for the ledger's own key only");
+  room.push("key", [{ id: "put-f2", at: NOW + 2, change: { do: "edit", entry: "e1", to: { ...said, files: ["f-0000002"] } } }], NOW + 2);
+  assert.deepEqual(room.showFile("view", "f-0000002"), { ok: true, file: { id: "f-0000002", size: 9_000, type: "image/png", at: NOW + 2 } }, "on an expense, whoever looks sees it, and not whose account sent it");
+  for (const who of ["wrong", null, "owner"]) assert.deepEqual(room.showFile(who, "f-0000002"), { ok: false, error: "key" }, `not with ${who ?? "no key"}`);
+  assert.deepEqual([room.file("view", "f-0000002"), room.unstore("view", "f-0000002")], Array(2).fill({ ok: false, error: "key" }), "to look at and no more: it is neither read by the AI nor taken off");
+  room.push("key", [{ id: "out-e1", at: NOW + 2, change: { do: "out", entry: "e1", at: NOW + 2 } }], NOW + 2);
+  assert.deepEqual([room.showFile("view", "f-0000002"), room.showFile("key", "f-0000002").ok], [gone, true], "its expense deleted: kept for the record, and the link doesn't show it");
+  room.push("key", [{ id: "back-e1", at: NOW + 2, change: { do: "back", entry: "e1" } }, { id: "off-f2", at: NOW + 2, change: { do: "edit", entry: "e1", to: { ...said, files: null } } }], NOW + 2);
+  assert.deepEqual([room.showFile("view", "f-0000002"), room.showFile("key", "f-0000002").ok], [gone, true], "taken off its expense: nor then");
   const woken = new LedgerRoom(store);
   assert.ok(woken.look("view").ok, "it survives a restart");
   // a locked ledger can have one: it isn't a change to the ledger

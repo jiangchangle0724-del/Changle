@@ -32,8 +32,9 @@ import { say } from "./words";
 export type Line = Step;
 export const stepKey = (s: Line) => JSON.stringify([s.from, s.to, s.amount]);
 
-/** The room two names have under one face (graph.ts, textWide): its half stays inside the picture at the edge. */
+/** The room two names have under one face, and how wide they are there (each "…" as wide as a Chinese character, which it is on a Chinese page). */
 const PAIR = 84;
+const pairWide = (name: string) => textWide(name) + 5.2 * (name.split("…").length - 1);
 
 // A ledger's page survives tab switches and full-screen sheets. A view link keeps its page element.
 const drawn = new WeakSet<object>();
@@ -462,9 +463,10 @@ export function SettleGraph({
   // (two who are one: both names, each cut on its own where the two are too long for the place)
   const called = (id: string) => {
     if (oneWith(ledger, id).length < 2) return nameUnder(nameFor(ledger, id, me, lang));
-    const both = oneName(ledger, id, me, lang);
-    return textWide(both) <= PAIR ? both : oneName(ledger, id, me, lang, false, (name) => cutTo(name, 6));
+    const both = (most?: number) => oneName(ledger, id, me, lang, false, most === undefined ? undefined : (name) => cutTo(name, most));
+    return [both(), both(6)].find((name) => pairWide(name) <= PAIR) ?? both(5);
   };
+  const wide = (id: string) => (oneWith(ledger, id).length < 2 ? textWide : pairWide)(called(id));
   // (an amount's pill as wide as its figures, in the picture's small bold type)
   const g = graphOf(
     plan,
@@ -472,7 +474,7 @@ export function SettleGraph({
     // (a paid one has its check before it)
     (i) => 18 + [...amounts[i]].length * 7.2 + (plan.steps[i].paid ? CHECK : 0),
     you,
-    (id) => textWide(called(id)),
+    wide,
   );
   const byKey = (key: string) => plan.steps.find((s) => !s.paid && stepKey(s) === key);
   // (said until it has been done once; read again as everyone is square, when the picture is all done and nothing under it moves for it)
@@ -545,7 +547,8 @@ export function SettleGraph({
             })()}
             {/* (under the face, or in a crowd beside it) */}
             <text
-              x={n.x + (n.name === "before" ? -n.r - 6 : n.name === "after" ? n.r + 6 : 0)}
+              // (two names under a face at the edge: moved in by as much as they would stick out)
+              x={n.name === "before" ? n.x - n.r - 6 : n.name === "after" ? n.x + n.r + 6 : Math.min(Math.max(n.x, wide(n.id) / 2), g.width - wide(n.id) / 2)}
               y={n.y + (n.name === "under" ? n.r + 12 : 0)}
               className={`split-graph-name${n.name === "under" ? "" : ` is-${n.name}`}${n.name !== "under" && n.id === you ? " is-me" : ""}`}
             >

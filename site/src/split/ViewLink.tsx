@@ -19,7 +19,6 @@ import { EmptyState } from "../ui/EmptyState";
 import { Sheet } from "../ui/Sheet";
 import { Skeleton } from "../ui/Skeleton";
 import { Tabs } from "../ui/Tabs";
-import { OffsetSheet } from "./Adjust";
 import { CarriedSheet } from "./Carry";
 import { settlement, type Ledger } from "./core";
 import { viewAsFrom, viewKeyOf, viewLink, viewText } from "./invite";
@@ -28,6 +27,7 @@ import { rollOf } from "./lines";
 import { LookSheet } from "./Look";
 import { lookAs, lookedAs } from "./looking";
 import { viewNet } from "./net";
+import { showPhotosWith } from "./syncing";
 import { Bar, copyText, Face, Sentences, Tick } from "./parts";
 import { Seats } from "./Seats";
 import { SettleView } from "./SettleView";
@@ -189,8 +189,8 @@ export function Viewing({ id, view }: { id: string; view: string }) {
   // passed on, the link says it to others too)
   const [as, setAs] = useState(() => lookedAs(id) || (viewAsFrom(window.location.hash) ?? lookedAs(id)));
   const [asking, setAsking] = useState(false);
-  /** an expense open to read, and one brought from another ledger, or between two people */
-  const [reading, setReading] = useState<{ kind: "look" | "carried" | "offset"; id: string } | null>(null);
+  /** an expense open to read, or what was brought from another ledger */
+  const [reading, setReading] = useState<{ kind: "look" | "carried"; id: string } | null>(null);
   /** the latest read asked for: an earlier one that answers after it is let go */
   const asked = useRef(0);
   const look = useCallback(async () => {
@@ -202,6 +202,7 @@ export function Viewing({ id, view }: { id: string; view: string }) {
     else if (got.status === 403 || got.status === 404 || got.status === 400) setSeen("gone");
     else setSeen((was) => (typeof was === "object" ? was : "away"));
   }, [id, view]);
+  useEffect(() => showPhotosWith(id, view), [id, view]);
   useEffect(() => {
     void look();
     const inFront = () => document.visibilityState === "visible";
@@ -230,9 +231,9 @@ export function Viewing({ id, view }: { id: string; view: string }) {
   };
   const open = (entry: string) => {
     const e = ledger?.entries.find((x) => x.id === entry);
-    if (e?.kind === "expense") setReading({ kind: e.carried ? "carried" : e.offset ? "offset" : "look", id: entry });
+    if (e?.kind === "expense") setReading({ kind: e.carried ? "carried" : "look", id: entry });
   };
-  const readingNow = (kind: "look" | "carried" | "offset") => (reading?.kind === kind ? reading.id : null);
+  const readingNow = (kind: "look" | "carried") => (reading?.kind === kind ? reading.id : null);
   const closeReading = () => setReading(null);
   const toList = () => go({ kind: "split" }, true);
   const page = useWorldLight(ledger ? worldOf(ledger) : undefined);
@@ -306,7 +307,6 @@ export function Viewing({ id, view }: { id: string; view: string }) {
       )}
       <LookSheet ledger={ledger} id={readingNow("look")} me={me} lang={lang} onClose={closeReading} />
       <CarriedSheet ledger={ledger} id={readingNow("carried")} me={me} lang={lang} mayChange={false} onRemove={closeReading} onClose={closeReading} />
-      <OffsetSheet ledger={ledger} id={readingNow("offset")} me={me} lang={lang} mayChange={false} onRemove={closeReading} onClose={closeReading} />
       <WhoLooks open={asking} onClose={() => (me ? setAsking(false) : iAm(""))} ledger={ledger} me={me} lang={lang} onPick={iAm} />
     </div>
   );

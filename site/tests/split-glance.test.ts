@@ -1,6 +1,6 @@
 /** Run with npx tsx tests/split-glance.test.ts */
 import assert from "node:assert/strict";
-import { balances, type Expense, type Ledger, type Transfer } from "../src/split/core";
+import { balances, transfersOf, type Expense, type Ledger } from "../src/split/core";
 import { lastChange, ledgerHue, overall, rowPart } from "../src/split/glance";
 import { randomLedger, rng } from "./split/ledgers";
 
@@ -12,16 +12,12 @@ const meal: Expense = {
   kind: "expense", id: "meal", at: 1, note: "", amount: 1001, payer: "a", rot: 1,
   split: { how: "equal", among: ["a", "b"] },
 };
-const payment: Transfer = { kind: "transfer", id: "pay", at: 2, from: "b", to: "a", amount: 501 };
 assert.deepEqual(rowPart(meal, ledger, "a"), { word: "rowLent", amount: 501 });
 assert.deepEqual(rowPart(meal, ledger, "b"), { word: "rowBorrowed", amount: 501 });
 assert.deepEqual(rowPart(meal, ledger, "c"), { word: "rowNone", amount: 0 });
 assert.deepEqual(rowPart({ ...meal, split: { how: "equal", among: ["a"] } }, ledger, "a"), { word: "rowOwn", amount: 0 });
 assert.deepEqual(rowPart({ ...meal, refund: true }, ledger, "a"), { word: "rowBorrowed", amount: 501 });
 assert.deepEqual(rowPart({ ...meal, payers: { a: 701, b: 300 } }, ledger, "b"), { word: "rowBorrowed", amount: 201 });
-assert.deepEqual(rowPart(payment, ledger, "b"), { word: "rowSent", amount: 501 });
-assert.deepEqual(rowPart(payment, ledger, "a"), { word: "rowGot", amount: 501 });
-assert.equal(rowPart(payment, ledger, "c"), null); // a payment between two others says nothing more
 // all your ledgers together: what you are owed and what you owe kept apart, a currency at a time
 {
   const of = (id: string, currency: string, payer: string, amount: number): Ledger => ({ ...ledger, id, currency, entries: [{ ...meal, amount, payer }] });
@@ -31,13 +27,11 @@ assert.equal(rowPart(payment, ledger, "c"), null); // a payment between two othe
   assert.deepEqual(all([trip, trip]), [{ currency: "CAD", get: 1000, give: 0 }]);
   assert.deepEqual([all([trip]), all([trip, square]), all([]), all([trip, flat], "c"), overall([trip, flat].map((l) => ({ ledger: l, me: undefined }))), all([trip, flat], "visitor")], [[], [], [], [], [], []]);
 }
-for (const e of [meal, payment]) {
-  assert.equal(rowPart(e, ledger, undefined), null);
-  assert.equal(rowPart(e, ledger, "visitor"), null);
-  assert.equal(rowPart({ ...e, gone: 0 }, ledger, "a"), null);
-  assert.equal(rowPart({ ...e, amount: 0 }, ledger, "a"), null);
-}
-console.log("ok  row labels, odd cents, refunds, co-payers, transfers, viewers and ignored entries");
+assert.equal(rowPart(meal, ledger, undefined), null);
+assert.equal(rowPart(meal, ledger, "visitor"), null);
+assert.equal(rowPart({ ...meal, gone: 0 }, ledger, "a"), null);
+assert.equal(rowPart({ ...meal, amount: 0 }, ledger, "a"), null);
+console.log("ok  row labels, odd cents, refunds, co-payers, viewers and ignored entries");
 
 const now = new Date(2026, 11, 12, 14).getTime();
 const last = (l: Ledger) => (["zh", "en"] as const).map((lang) => lastChange(l, now, lang));
@@ -48,8 +42,8 @@ assert.deepEqual(last(timed(now - 300_000)), ["5 分钟前", "5 min ago"]);
 assert.deepEqual(last(timed(now - 7_200_000)), ["2 小时前", "2 h ago"]);
 assert.deepEqual(last(timed(new Date(2026, 11, 11, 23).getTime())), ["昨天", "yesterday"]);
 assert.deepEqual(last(timed(new Date(2026, 11, 3).getTime())), ["12月3日", "Dec 3"]);
-assert.deepEqual(last({ ...ledger, entries: [{ ...meal, gone: now }, payment] }), ["刚刚", "just now"]);
-assert.deepEqual(last({ ...ledger, entries: [{ ...payment, at: now }, meal] }), ["刚刚", "just now"]);
+assert.deepEqual(last({ ...ledger, entries: [{ ...meal, gone: now }, { ...meal, id: "tea", at: 2 }] }), ["刚刚", "just now"]);
+assert.deepEqual(last({ ...ledger, entries: [{ ...meal, id: "tea", at: now }, meal] }), ["刚刚", "just now"]);
 assert.deepEqual(last({ ...ledger, locked: now }), ["刚刚", "just now"]);
 const washes = Array.from({ length: 60 }, (_, i) => ledgerHue(String(i)));
 assert.deepEqual(new Set(washes), new Set(["is-tangerine", "is-lime", "is-blue", "is-violet", "is-pink", "is-cyan"]));
@@ -80,26 +74,23 @@ for (let seed = 1; seed <= 256; seed++) {
         { id: "rice", name: "Rice", amount: 199 },
       ],
     },
-    { ...payment, from: b, to: a, amount: 1 + pick(10_000) },
+    { kind: "transfer", id: "pay", at: 2, from: b, to: a, amount: 1 + pick(10_000) },
   );
   const expected = balances(l);
   for (const id of among) {
-    let total = 0;
+    // (a transfer has no row under 账目: 结清 has it)
+    let total = transfersOf(l).reduce((sum, t) => sum + (t.from === id ? t.amount : t.to === id ? -t.amount : 0), 0);
     for (const e of l.entries) {
+      if (e.kind === "transfer") continue;
       const part = rowPart(e, l, id);
       if (e.gone !== undefined) {
         assert.equal(part, null);
         continue;
       }
-      // a payment between two others has no line of yours; it moves nothing of yours either
-      if (e.kind === "transfer" && e.from !== id && e.to !== id) {
-        assert.equal(part, null);
-        continue;
-      }
       assert.ok(part, `seed ${seed}: missing row ${e.id} for ${id}`);
       assert.ok(Number.isSafeInteger(part.amount) && part.amount >= 0);
-      if (part.word === "rowLent" || part.word === "rowSent") total += part.amount;
-      else if (part.word === "rowBorrowed" || part.word === "rowGot") total -= part.amount;
+      if (part.word === "rowLent") total += part.amount;
+      else if (part.word === "rowBorrowed") total -= part.amount;
       else assert.equal(part.amount, 0);
     }
     assert.equal(total, expected[id], `seed ${seed}: ${id}'s rows must add up to their balance`);
