@@ -30,7 +30,7 @@ jobs:
   take:
     if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     outputs:
       films: ${{ steps.which.outputs.films }}
       only: ${{ steps.which.outputs.only }}
@@ -57,7 +57,7 @@ jobs:
         run: |
           (cd ../../.. && npx vite --port 5173 --host 127.0.0.1 --strictPort > /tmp/vite.log 2>&1 &)
           timeout 60 sh -c 'until curl -sf -o /dev/null http://127.0.0.1:5173/scripts/dj-dancer/film/page.html; do sleep 1; done'
-          python3 make.py ${{ steps.which.outputs.films }} --take
+          echo ${{ steps.which.outputs.films }} | tr ' ' '\n' | xargs -P 3 -I{} python3 make.py {} --take
       - uses: actions/upload-artifact@v5
         with:
           name: take

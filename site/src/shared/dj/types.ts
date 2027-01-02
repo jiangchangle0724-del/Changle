@@ -322,6 +322,12 @@ export type SongReq = {
 /** 唱歌模式: the cheers a phone sends while someone sings (👏 🔥 ❤️ 🎉), one per `gapMs` a phone */
 export const CHEER = { kinds: 4, gapMs: 250 } as const;
 
+/**
+ * 叫她过来 and 换一套 (Jan 1, Steve: "感觉人物像是能走出屏幕撩你的感觉"): anyone at the table calls the TV's dancer up to the glass, or has her put on
+ * something else; once in so long for the whole room (her walk is eighteen seconds long).
+ */
+export const CLOSER = { gapMs: 40_000, wearGapMs: 4_000 } as const;
+
 /** 点给谁: the most characters of who a song is for, and of the line to them */
 export const GIFT = { to: 16, note: 40 } as const;
 
@@ -630,6 +636,9 @@ export type DjCommand =
   | { x: "photo"; by: string }
   /** 唱歌模式: a cheer (CHEER's kind `k`) for whoever sings now */
   | { x: "cheer"; k: number }
+  /** (Jan 1) anyone: the TV's dancer comes up to the glass; she puts on something else (CLOSER: once in so long for the room) */
+  | { x: "closer" }
+  | { x: "wear" }
   /** the player (anyone at the table, and the speaker: the shared phone): 播放 (carry on after 暂停),
    *  暂停, 切歌 (the next song now) and 上一曲 (the one before, again); `songskip`, an older page's 切歌 */
   | { x: "play" }
@@ -809,6 +818,10 @@ export type RoomState = {
   danmuAt: Record<string, number>;
   /** the dancer on the big screen (the host's switch, Steve on Nov 18: "需要有个按钮可以关闭模特跳舞") */
   dancer: boolean;
+  /** when somebody last called her over, and last had her change; how many times she has tonight */
+  closerAt: number;
+  wearAt: number;
+  wear: number;
   /** the sound board (shared/dj/sfx.ts, Steve on Nov 13): when each phone last played one, and the
    *  latest sounds played (each sound once per SFX_TIMES.roomGapMs for the room) */
   sfxAt: Record<string, number>;

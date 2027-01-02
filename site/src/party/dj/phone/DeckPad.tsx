@@ -31,6 +31,7 @@ import { NeedSheet } from "./NeedSheet";
 import { PlanSheet } from "./PlanSheet";
 import { NoTv } from "./NoTv";
 import { PartySheet } from "./PartySheet";
+import { DancerCard } from "./DancerCard";
 import { Dock, NowSheet, type Tab } from "./Player";
 import { QueueList } from "./QueueList";
 import { SongBox } from "./SongBox";
@@ -196,6 +197,7 @@ export function DeckPad({ v }: { v: DjView }) {
         <QueueList v={v} me={me} g={g} zh={zh} ask={ask} host={isHost} open={(r) => setPick(r.id)} settings={() => setSheet("party")} go={() => go("songs")} plan={plan} />
       </div>
       <div id="djr-panel-vibe" role="tabpanel" aria-labelledby="djr-tab-vibe" className="djr-panel" hidden={playing || tab !== "vibe"}>
+        {!relay && <DancerCard v={v} g={g} zh={zh} />}
         {!relay && <RelayCard zh={zh} open={() => setSheet("relay")} />}
         {quiet ? (
           <p className="djr-shh" role="status">

@@ -198,6 +198,8 @@ export type Fx =
   | "cheer"
   /** 打碟's 照片墙: a player's photo is on the big screen's wall */
   | "photo"
+  /** 打碟: a player called the big screen's dancer over (she walks up to the glass) */
+  | "closer"
   /** 你画我猜's 传画: somebody is laughing at the page that's up (data [so many times]) */
   | "ha"
   /** 戏精大赏: a rose (data [0, cast index, the actor's roses, tomatoes this act]) or a tomato ([1, …]) from the house */
@@ -1824,6 +1826,9 @@ export type DjView = {
   danmuOn?: boolean;
   /** the dancer on the big screen (the host's switch; none from a rooms server before Nov 19: on) */
   dancer?: boolean;
+  /** when somebody last called her over (the room's clock), and how many times she's been asked to change (none from a rooms server before Jan 1) */
+  closer?: number;
+  wear?: number;
   /** 歌单空了自动续歌 (the host's switch; none from a rooms server before Dec 2: on) */
   autoNext?: boolean;
   /** (told to a big screen) the night's music comes out of another one, there now: this one doesn't start by itself (Dec 25) */

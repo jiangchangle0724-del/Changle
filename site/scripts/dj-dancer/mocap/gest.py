@@ -8,7 +8,7 @@ _b = gzip.open(SITE/'public/models/dancer/fig/person.fig.gz').read(); CURL = {k:
 # (how far each joint of a finger is bent, degrees, from its root on; thumb, index, middle, ring, little; how far it goes off to its side)
 HANDS = {'easy': ([12, 14, 10], [14, 22, 12], [18, 26, 14], [22, 30, 16], [24, 32, 18]), 'flat': ([4, 4, 2], [2, 4, 2], [2, 4, 2], [3, 5, 2], [4, 6, 3]), 'open': ([-4, 0, 0], [-6, 2, 0], [-4, 4, 2], [-2, 8, 4], [-4, 10, 5]),
          'give': ([-2, 2, 0], [-4, 2, 0], [0, 5, 2], [3, 9, 4], [2, 13, 6]), 'point': ([30, 34, 26], [2, 4, 2], [62, 84, 48], [66, 86, 50], [66, 84, 48]), 'hook': ([30, 34, 26], [34, 66, 42], [62, 84, 48], [66, 86, 50], [66, 84, 48]), 'pinch': ([22, 20, 14], [30, 34, 14], [34, 36, 16], [40, 42, 20], [44, 46, 22]), 'hip': ([-8, 6, 4], [10, 14, 8], [13, 16, 8], [15, 18, 8], [17, 20, 10]),
-         'hair': ([6, 12, 8], [22, 30, 16], [24, 32, 18], [26, 34, 18], [24, 32, 18]), 'shh': ([24, 26, 16], [4, 6, 3], [58, 76, 40], [64, 82, 46], [64, 82, 46])}
+         'hair': ([6, 12, 8], [22, 30, 16], [24, 32, 18], [26, 34, 18], [24, 32, 18]), 'bye': ([4, 8, 4], [52, 30, 14], [56, 32, 14], [60, 34, 16], [60, 34, 16]), 'shh': ([24, 26, 16], [4, 6, 3], [58, 76, 40], [64, 82, 46], [64, 82, 46])}
 def turn(ax, deg): a = np.radians(np.asarray(deg, float))/2; ax = unit(ax); return np.concatenate([np.sin(a)[..., None]*ax, np.cos(a)[..., None]], -1)
 def ease(x): x = np.clip(x, 0, 1); return x*x*x*(x*(6*x-15)+10)
 def track(keys, t):
@@ -25,6 +25,14 @@ class Gest:
                 if b in o.W and b.startswith(x) and not any(q in b for q in ('UpLeg', 'Leg', 'Foot', 'Toe')): o.W[b] = qmul(turn(ax, whole), o.W[b])
         for b, u in (('Neck', .5), ('Head', neck)): o.W[b] = qmul(turn(ax, whole*(1-u)), o.W[b])
         o.hips += -way*(back*k)[:, None]-np.array([0, 1., 0])*(down*np.abs(k))[:, None]; o.reach()
+    def look(s, keys):
+        """over her shoulder (degrees over time, her left more): a little of it in her back, her arms with that, the rest in her neck"""
+        o = s.o; a = track(keys, s.t); up = [0, 1., 0]; whole = np.zeros(s.n)
+        for b, k in (('Spine1', .10), ('Spine2', .14)): whole = whole+a*k; o.W[b] = qmul(turn(up, whole), o.W[b])
+        for x in SIDES:
+            for b in BONES:
+                if b in o.W and b.startswith(x) and not any(q in b for q in ('UpLeg', 'Leg', 'Foot', 'Toe')): o.W[b] = qmul(turn(up, whole), o.W[b])
+        for b, k in (('Neck', .30), ('Head', .76)): o.W[b] = qmul(turn(up, whole+a*k), o.W[b])
     def sway(s, keys):
         """her hips to one side (metres, her left more), her shoulders left where they were and the line of her hips tipped with it"""
         o = s.o; d = track(keys, s.t); way = unit(qrot(o.W['Hips'], [0, 0, 1.])*[1, 0, 1]); left = np.cross([0, 1., 0], way); o.hips += left*d[:, None]-np.array([0, 1., 0])*(np.abs(d)*.12)[:, None]; tip = d*130
