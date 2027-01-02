@@ -26,6 +26,7 @@ import { address } from "../nav";
 import { Apart, dayAsked, LeftOut, SomeDays } from "./Days";
 import { CodeField, codeTrouble, DealLines, SpendNudge } from "./Deals";
 import { CheckoutHeader, lineLimit, type Together } from "./Offer";
+import { Extra, extrasOf } from "./Extra";
 import { SlotPicker, StepTitle, timeToPick } from "./SlotPicker";
 import { IconPresent } from "./Stamps";
 import { TicketHead } from "./Ticket";
@@ -880,4 +881,5 @@ export function Checkout({
   );
 }
 
-came("checkout", { Checkout });
+export { Extra, extrasOf };
+came("checkout", { Checkout, Extra, extrasOf });

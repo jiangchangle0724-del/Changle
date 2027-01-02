@@ -19,7 +19,7 @@ import { shutLast, signedIn, signInAt, signInFirst } from "../../../../../site/s
 import { address, flip, go, replaceAddress } from "../nav";
 import { placed, pushStep, stays } from "../step";
 import { turnOf } from "../turn";
-import { ApiFail, booted, type Cart, mergeCart, most, settle, takePreview, getGood, getOffer, getOrder, getOrderHere, handOver, keepFrom, linesHere, newKey, photoUrl, rememberOrder, removeOrdered, saveCart, savedCart, tailOf } from "../api";
+import { ApiFail, booted, type Cart, extraSeen, mergeCart, most, settle, takePreview, getGood, getOffer, getOrder, getOrderHere, handOver, keepFrom, linesHere, newKey, photoUrl, rememberOrder, removeOrdered, saveCart, savedCart, tailOf } from "../api";
 import { amountOf, leftText, said, soldWords, t, whenText } from "../i18n";
 import { flyToCart } from "./fly";
 import { PicStepper } from "./PicStepper";
@@ -55,7 +55,7 @@ function useCheckout(likely: boolean) {
   useEffect(() => {
     if (likely && !checkoutPages.ready()) get();
   }, [likely]);
-  return { Checkout: checkoutPages.ready()?.Checkout ?? null, failed, get };
+  return { here: checkoutPages.ready(), failed, get };
 }
 
 // One round trip to Privacy in this document. Only the random marker enters browser history.
@@ -171,11 +171,38 @@ export function OfferView({ offerId, changeCode, query, goodId = null, together 
   const alone = direct && (tapped || !!together);
   const checkout = screen !== "goods" && (!direct || !page ||
     (page.offer.state === "open" && page.now < page.offer.closesAt));
+  /**
+   * 结算前再看看 (T249, Extra.tsx): the goods on that page, settled as checkout opens (none: straight on), and whether they've gone on
+   * from it. It's checkout's own step of the history: back from either is where 去结算 was tapped. Not for 立即购买, an order that's
+   * changed or had again, one that several fill, nor the next shop's order after one just placed.
+   */
+  const extras = useRef<readonly string[] | null>(null);
+  const [passed, setPassed] = useState(false);
+  const straight = useRef(false);
+  const [afterOne] = useState(() => direct && String(history.state?.previous ?? "").startsWith(`${BASE}/o/`));
+  if (!checkout) extras.current = null;
+  else if (page && paying.here && !extras.current)
+    extras.current = page.offer.state !== "open" || changeCode || together || sent || screen === "repeat" || straight.current || afterOne || extraSeen(offerId) ? [] : paying.here.extrasOf(page, cart);
+  const asking = checkout && page !== null && !passed && !!extras.current?.length;
+  useEffect(() => {
+    if (!asking) return;
+    extraSeen(offerId, true);
+    track({ kind: "extrasee", page: "buy", shop: page.shop.slug, offer: offerId });
+  }, [asking]);
+  const goOn = () => {
+    if (page && extras.current?.some((id) => cart[id])) track({ kind: "extraadd", page: "buy", shop: page.shop.slug, offer: offerId });
+    flip(turnOf("goods", "checkout", { back: false, uaDidIt: false, reduced: matchMedia("(prefers-reduced-motion: reduce)").matches }), async () => {
+      setPassed(true);
+      await Promise.resolve();
+      placed();
+      scrollTo({ top: 0, behavior: "instant" });
+    });
+  };
   const cartPart = useSoon(cartScript, !checkout && Object.keys(cart).length > 0);
   const openCart = () => cartPart.get(setInCart, () => setToast({ text: t("netDown") }));
   // (a good's details, and how many pounds: the same)
   const [looks, setLooks] = useState<Awaited<ReturnType<typeof lookScript>> | null>(null);
-  const lookPart = useSoon(lookScript, !checkout && page !== null);
+  const lookPart = useSoon(lookScript, (!checkout || asking) && page !== null);
   useEffect(() => {
     if (looks || (!looking && !picking)) return;
     lookPart.get(setLooks, () => {
@@ -208,7 +235,10 @@ export function OfferView({ offerId, changeCode, query, goodId = null, together 
   // 哪几天有 (T155): goods left out of the order being made, that are never had on the days of the rest: they stay in the cart
   const [later, setLater] = useState<readonly string[]>([]);
   useEffect(() => {
-    if (!checkout) setLater([]);
+    if (checkout) return;
+    setLater([]);
+    setPassed(false);
+    straight.current = false;
   }, [checkout]);
   const [toast, setToast] = useState<{ text: string; undo?: Cart } | null>(null);
   // 拼单: opened from a friend's link, whose it is (an order being changed asks nothing)
@@ -343,6 +373,8 @@ export function OfferView({ offerId, changeCode, query, goodId = null, together 
     if (screen !== "repeat") window.scrollTo(0, 0);
     let byBack = false;
     const back = (event: PopStateEvent) => {
+      // (a sheet over it is what closed: a good's details, on the page before it)
+      if (history.state?.[marker]) return;
       byBack = true;
       stays();
       setCheckout(false, event.hasUAVisualTransition === true);
@@ -355,7 +387,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null, together 
   }, [checkout, !!page]);
 
   const shownItem = (shown && page?.items.find((item) => item.id === shown)) || null;
-  useTitle(problem === "gone" ? t("goneTitle") : !page ? null : changing ? t("changeTitle", { code: changing.order.code }) : checkout ? t("checkoutTitle") : shownItem ? `${fullName(shownItem)} · ${page.shop.name}` : shown ? t("goodGoneTitle") : page.offer.kind === "store" ? page.shop.name : `${page.offer.title} · ${page.shop.name}`);
+  useTitle(problem === "gone" ? t("goneTitle") : !page ? null : changing ? t("changeTitle", { code: changing.order.code }) : checkout ? t(asking ? "alsoTitle" : "checkoutTitle") : shownItem ? `${fullName(shownItem)} · ${page.shop.name}` : shown ? t("goodGoneTitle") : page.offer.kind === "store" ? page.shop.name : `${page.offer.title} · ${page.shop.name}`);
   // An item link opens its details. Direct checkout was already resolved before the first draw.
   useEffect(() => {
     if (!page) return;
@@ -371,8 +403,8 @@ export function OfferView({ offerId, changeCode, query, goodId = null, together 
   }, [page !== null]);
 
   useEffect(() => {
-    if (checkout && page && Object.keys(cart).length) track({ kind: "checkout", page: shown ? "good" : "buy", shop: page.shop.slug, offer: offerId });
-  }, [checkout, !!page]);
+    if (checkout && !asking && page && Object.keys(cart).length) track({ kind: "checkout", page: shown ? "good" : "buy", shop: page.shop.slug, offer: offerId });
+  }, [checkout && !asking, !!page]);
 
   const sections = useMemo(() => {
     const names: string[] = [];
@@ -452,6 +484,12 @@ export function OfferView({ offerId, changeCode, query, goodId = null, together 
   /** A good's options (an item with one: all of its good's), or null. */
   const optionsOf = (item: PublicItem): PublicItem[] | null => (item.variant ? page.items.filter((one) => one.variant && goodOf(one) === goodOf(item)) : null);
   const choose = (item: PublicItem) => setChosen({ ...chosen, [goodOf(item)]: item.id });
+  /** Which of a good's options stands for it on 结算前再看看: the one chosen in its details, one that's in the cart before one that isn't. */
+  const standsFor = (item: PublicItem): PublicItem => {
+    const options = optionsOf(item) ?? [];
+    const picked = options.find((one) => one.id === chosen[goodOf(item)]);
+    return picked && cart[picked.id] ? picked : options.find((one) => cart[one.id]) ?? picked ?? item;
+  };
 
   /** The server said some things can't be had in these amounts: take what's left, and show the goods again. */
   const adjust = async (items: { id: string; left: number }[], text: string) => {
@@ -495,10 +533,10 @@ export function OfferView({ offerId, changeCode, query, goodId = null, together 
     );
   }
   // (an example shop never asks: anyone may see how an order goes there)
-  if (checkout && !again && signFirst && !page.shop.demo) return <SignFirst to={together ? location.pathname : `${BASE}/t/${offerId}?go=checkout`} pieces={basket.pieces} onBack={leaveCheckout} />;
-  const { Checkout } = paying;
+  if (checkout && !asking && !again && signFirst && !page.shop.demo) return <SignFirst to={together ? location.pathname : `${BASE}/t/${offerId}?go=checkout`} pieces={basket.pieces} onBack={leaveCheckout} />;
+  const Checkout = paying.here?.Checkout;
   if ((again || checkout) && !Checkout) return <CheckoutWait onBack={leaveCheckout} onRetry={paying.failed ? paying.get : undefined} at={direct || again ? undefined : `${location.pathname}?go=checkout`} />;
-  if ((again || checkout) && Checkout) {
+  if ((again || checkout) && !asking && Checkout) {
     const summary = (
       <Checkout
         page={page}
@@ -734,6 +772,29 @@ export function OfferView({ offerId, changeCode, query, goodId = null, together 
     </>
   );
 
+  if (asking && paying.here) {
+    const { Extra } = paying.here;
+    return (
+      <>
+        <Extra
+          page={page}
+          goods={extras.current!.flatMap((id) => page.items.find((item) => item.id === id) ?? []).map(standsFor)}
+          qtyOf={(item) => cart[item.id] ?? 0}
+          canMore={canMore}
+          left={left}
+          total={pay}
+          estimate={estimate}
+          onLess={less}
+          onMore={more}
+          onLook={look}
+          onBack={leaveCheckout}
+          onGo={goOn}
+        />
+        {sheets}
+      </>
+    );
+  }
+
   if (shown) {
     // (its page is a script of its own, which brought this one: a group buy's page and checkout do without it)
     const { GoodGone, GoodPage } = script("good")!;
@@ -790,9 +851,10 @@ export function OfferView({ offerId, changeCode, query, goodId = null, together 
         onLess={() => less(item)}
         onPick={() => setPicking(item.id)}
         onCart={openCart}
-        onCheckout={() => {
+        onCheckout={(now) => {
           // Buy now calls onAdd and onCheckout in the same tap. Don't submit a different basket.
           if (!gone && atLimit(item)) return;
+          straight.current = now;
           setCheckout(true);
         }}
         onHow={() => setHowOpen(true)}
@@ -1183,7 +1245,9 @@ export function CheckoutHeader({ title, onBack }: { title: string; onBack: () =>
         <IconBack />
         {t("back")}
       </button>
-      <span class="bar-brand">{title}</span>
+      <span class="bar-brand">
+        <span class="bar-name">{title}</span>
+      </span>
       <LangSwitch />
     </header>
   );

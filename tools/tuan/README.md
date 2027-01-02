@@ -2092,8 +2092,8 @@ Steve recorded himself ordering on Uber Eats ("从全方位的角度去学习他
 at a time beside our own pages. What was better there is here now, in our own look: its manners, never its pictures, words or
 marks. What was as good already stays (a page comes up from the foot and a step towards paying from the right; back is the
 same the other way, and the list is where it was left). What makes people wait wasn't taken (grey shapes for a second or two
-at every tap: ours opens with what's known), nor the page between the cart and checkout that asks for a second order.
-`tests/e2e/browse.spec.ts`, `tests/also.test.ts`, `tests/hints.test.ts`.
+at every tap: ours opens with what's known). `tests/e2e/browse.spec.ts`, `tests/e2e/extra.spec.ts`, `tests/also.test.ts`,
+`tests/hints.test.ts`.
 
 - **How many, on the picture** (T240, `ui/PicStepper.tsx`; home, a shop's page, a group buy's). The + is small (36 px drawn,
   44 to tap), so the food is what's seen. Tapped, it opens along the picture's foot into less, how many and more, the + still
@@ -2106,6 +2106,17 @@ at every tap: ours opens with what's known), nor the page between the cart and c
 - **再加点什么** (T242, `goesWith` in `src/engine/also.ts`): where nothing's short of a deal, the cart says what goes with what's in
   it. First goods of another part than the cart's, and no dearer than its dearest (a soup or a side, with the dumplings); then
   what most people have had; then as the shop lists them. One of each name, and only what can be had on a day all of the cart can.
+- **结算前再看看** (T249, `ui/Extra.tsx`; Steve asked for it, 2027-01-02): 去结算 comes by a page of pictures first, 再加点什么？, each a
+  tap away, with the way on at its foot (不用了，去结算; the total, once something's in).
+  - *What's on it* (`extrasFor`): goods of the same shop that have a picture and can be had on a day all of the cart can, one of
+    each, six at most: what goes with the cart; where the next 满减 or a claimed coupon is no further off than the cart comes
+    to, what reaches it first. Fewer than two, and there's no such page. Nobody can pay to be on it.
+  - *Once a cart* (`extraSeen` in `api.ts`): kept with the tab, and an emptied cart forgets it. Never for 立即购买, an order that's
+    changed or had again, 一起点, nor the next shop's order after one just placed.
+  - *Its place*: it's checkout's own step of the history (`Offer.tsx`, `extras`), so back from it and back from checkout are both
+    where 去结算 was tapped. A good's details open over it and close alone. Its script is checkout's.
+  - How often it came up, and how often something of it went along, is on 站长 · 增长 (`extrasee`, `extraadd`), and the privacy page
+    says it's counted.
 - **The search says what there is** (T243, `ui/Hints.tsx`, `hintsOf` in `src/engine/hints.ts`): home's empty field says a word of its
   own, then the names of goods that are really here, one a shop in turn, each for three seconds; the search key looks for the
   one it says. It stays while the field is in use, and with reduced motion it says only its own.

@@ -84,6 +84,19 @@ describe("T47 · growth from known orders", () => {
     expect((await counts())[1].funnel).toEqual([2, 1, 1, 1]);
   });
 
+  it("T249 · counts how often the page before checkout came up, and how often something of it went along", async () => {
+    await ensureSchema(env.DB);
+    await env.DB.prepare("DELETE FROM events").run();
+    const counts = async () => (await eventCounts(env.DB, [{ day: "2025-01-01" }, { day: "2026-01-05" }], now)).map(({ extra }) => extra);
+    expect(await counts()).toEqual([null, { seen: 0, added: 0 }]);
+    const saw = { page: "buy", shop: "tea", offer: "abcdefgh" } as const;
+    await saveEvents(env.DB, now, "a", "one", "zh", "friend", null, [{ kind: "extrasee", ...saw }, { kind: "extraadd", ...saw }, { kind: "checkout", ...saw }]);
+    await saveEvents(env.DB, now, "b", "one", "en", "xhs", null, [{ kind: "extrasee", ...saw }, { kind: "checkout", ...saw }]);
+    expect(await counts()).toEqual([null, { seen: 2, added: 1 }]);
+    // (where they came from says no more than it did)
+    expect((await eventCounts(env.DB, [{ day: "2026-01-05" }], now))[0].sources).toEqual([{ source: "friend", devices: 1, orders: 0 }, { source: "xhs", devices: 1, orders: 0 }]);
+  });
+
   it("uses approval and local handover days, with a mature denominator per shop", async () => {
     await ensureSchema(env.DB);
     const day = 86_400_000;

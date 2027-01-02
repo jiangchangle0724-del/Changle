@@ -1022,6 +1022,8 @@ export interface GrowthPage {
   events: {
     funnel: number[] | null;
     directAdds: number | null;
+    /** 结算前再看看 (T249): how often that page came up, and how often something of it went along to checkout */
+    extra: { seen: number; added: number } | null;
     sources: { source: Source; devices: number; orders: number }[];
     /** Rolling 30 days, included just once on the latest period. */
     searches?: SearchCounts;

@@ -9,9 +9,9 @@ import { IconBin, IconMinus, IconPlus } from "./common";
 /** Scrolled on so far (px), so long after the last tap on it (ms: a tile under the cart's bar is moved clear of it meanwhile, fly.ts). */
 const [ON, AFTER] = [24, 700];
 
-/** `last`: one less, and it's out of the cart. `arrives`: put in just now, not there since the page opened. */
-export function PicStepper({ text, name, last, canMore, arrives, onLess, onMore }: { text: string; name: string; last: boolean; canMore: boolean; arrives: boolean; onLess: () => void; onMore: () => void }) {
-  const [open, setOpen] = useState(arrives);
+/** `last`: one less, and it's out of the cart. `arrives`: put in just now, not there since the page opened. `stays`: open for good, where what's to be put in is all the page is for (Extra.tsx). */
+export function PicStepper({ text, name, last, canMore, arrives, stays = false, onLess, onMore }: { text: string; name: string; last: boolean; canMore: boolean; arrives: boolean; stays?: boolean; onLess: () => void; onMore: () => void }) {
+  const [open, setOpen] = useState(arrives || stays);
   const [arrived] = useState(arrives);
   const box = useRef<HTMLDivElement>(null);
   const tapped = useRef({ at: 0, y: 0 });
@@ -19,7 +19,7 @@ export function PicStepper({ text, name, last, canMore, arrives, onLess, onMore 
   /** opened from the keyboard, which goes on from here */
   const keys = useRef(false);
   useEffect(() => {
-    if (!open) return;
+    if (!open || stays) return;
     touch();
     const fold = ({ target }: Event) => {
       const { at, y } = tapped.current;

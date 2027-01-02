@@ -3739,7 +3739,7 @@ type Panels = GrowthPage["events"][number];
 export async function eventCounts(db: D1Database, periods: { day: string }[], now: number): Promise<Panels[]> {
   const starts = periods.map(p => vancouverTime(p.day, 0));
   const first = starts.findIndex(start => start >= now - 180 * DAY_MS);
-  const unavailable: Panels = { funnel: null, directAdds: null, sources: [], shops: [] };
+  const unavailable: Panels = { funnel: null, directAdds: null, extra: null, sources: [], shops: [] };
   if (first < 0) return periods.map(() => unavailable);
   const rows = await db.batch(starts.flatMap((start, i) => {
     if (i < first) return [];
@@ -3769,7 +3769,7 @@ export async function eventCounts(db: D1Database, periods: { day: string }[], no
       ) SELECT COUNT(v) AS views, COUNT(a) AS adds, COUNT(c) AS checkouts,
         COUNT(*) FILTER (WHERE last_order>c) AS orders, COUNT(DISTINCT device) FILTER (WHERE direct) AS directAdds
       FROM paths`).bind(start, starts[i + 1] ?? now + 1),
-      range("source, count(DISTINCT device) AS devices, sum(kind='order') AS orders", "GROUP BY source ORDER BY source"),
+      range("source, count(DISTINCT device) AS devices, sum(kind='order') AS orders, sum(kind='extrasee') AS seen, sum(kind='extraadd') AS added", "GROUP BY source ORDER BY source"),
       range("shop, (SELECT s.name FROM shops s WHERE s.slug = events.shop) AS label, sum(kind='view' AND page='shop') AS views, sum(kind='add') AS adds, sum(kind='order') AS orders",
         "AND shop IS NOT NULL GROUP BY shop HAVING count(DISTINCT CASE WHEN kind='view' AND page='shop' THEN device END) >= 5 ORDER BY views DESC, shop LIMIT 10"),
     ];
@@ -3780,9 +3780,11 @@ export async function eventCounts(db: D1Database, periods: { day: string }[], no
     const offset = (i - first) * 3;
     const [counts, sources, shops] = rows.slice(offset, offset + 3);
     const { views, adds, checkouts, orders, directAdds } = counts.results[0] as Record<string, number>;
+    const from = sources.results as (Panels["sources"][number] & { seen: number; added: number })[];
     return {
       funnel: [views, adds, checkouts, orders].map(Number), directAdds,
-      sources: sources.results as Panels["sources"],
+      extra: { seen: from.reduce((all, one) => all + one.seen, 0), added: from.reduce((all, one) => all + one.added, 0) },
+      sources: from.map(({ source, devices, orders }) => ({ source, devices, orders })),
       searches: i === periods.length - 1 ? searches : undefined,
       shops: shops.results as Panels["shops"],
     };
