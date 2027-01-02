@@ -23,6 +23,8 @@ import { primeVoice, useAnnounce, usePlanLine } from "./announce";
 import { useWakeLock } from "../sensors";
 import { Coach } from "./Coach";
 import { lookOf, numberOf, outfitFor } from "./dancer/dances";
+import { wearFor } from "./film/films";
+import type { Act } from "./DancerFilm";
 import { loadYt } from "./tube";
 import { TubePlayer } from "./TubePlayer";
 import { moodOf, slowSong } from "../../shared/dj/dance";
@@ -378,7 +380,10 @@ export default function TvDj({ v }: { v: DjView }) {
   // (Dec 24: the DJ warming up, no song on: the gown and its dances, what a room sees first of her)
   const look = ownLook ?? lookOf(song ? own : null, !song && mood === "warm" ? "cool" : mood);
   // (her outfit: one of the look's, the same one for the same song; Steve on Nov 21: "不同的歌曲搭配不同的衣服和舞蹈")
-  const outfit = outfitFor(look, song?.id ?? null);
+  // (and another one each time somebody at the table asks her to change, Jan 1)
+  const worn = import.meta.env.DEV ? (window as unknown as { __djWear?: string }).__djWear : undefined;
+  const outfit = worn ?? wearFor(look, song?.id ?? null, v.wear ?? 0);
+  const drawn = outfitFor(look, song?.id ?? null);
   // (and which of her dances it starts with)
   const danceFirst = song ? numberOf(song.id) >>> 8 : 0;
   // (a whole song: how much they give it follows the song, not the DJ's stretch of the night)
@@ -460,6 +465,13 @@ export default function TvDj({ v }: { v: DjView }) {
     boilTimer.current = window.setTimeout(() => setBoiling(false), BOIL.showMs);
   };
   useEffect(() => () => window.clearTimeout(boilTimer.current), []);
+  // 走出来 (Jan 1, Steve: "感觉人物像是能走出屏幕撩你的感觉"): she walks up to the glass once a song by herself, and when a phone calls her; the video gives
+  // way to her meanwhile (YouTube's player is never covered), what's under it waits
+  const [upClose, setUpClose] = useState(false);
+  const calls = useRef(0);
+  useRoomEvent((e) => {
+    if (e.k === "fx" && e.fx === "closer") calls.current++;
+  });
   // 跨年 and 春节 (Dec 21): the last ten seconds and midnight over the stage; the room told, with a song
   // for the night in case nobody put one forward and nothing's on the 歌单
   const near = useMidnight(v.first?.on === false || v.phase === "end", v.first?.off);
@@ -504,6 +516,11 @@ export default function TvDj({ v }: { v: DjView }) {
   // (a video whose own sound this browser wouldn't play: PhoneVideo.tsx)
   const [mutedFilm, setMutedFilm] = useState<string | null>(null);
   const says = chips.map((c) => ({ id: c.id, pid: c.pid, text: c.what, kind: c.kind, icon: c.icon }));
+  // (not over a video that fills the TV, nor while somebody sings, the teams play, or the year is counted down)
+  const room_ = scene === "song" && !covered && !out && !counting && !asks && !song?.sing;
+  const actNow = useRef<Act>({ may: false, calls: 0, song: null, left: null });
+  actNow.current = { may: room_ && !!song && !v.deck?.paused, calls: calls.current, song: song?.id ?? null, left: song?.len ? song.len - (now() - song.at) / 1000 : null };
+  const [act] = useState(() => () => ({ ...actNow.current, calls: calls.current }));
 
   // (not while a song is heard: this page's own sound is quiet under it anyway; nor while one is on its way or its video
   // asks for the tap itself, a page nobody has touched yet: one thing to press at a time)
@@ -511,7 +528,7 @@ export default function TvDj({ v }: { v: DjView }) {
 
   return (
     <div
-      className={`dj-stage tvx is-${stage} is-scene-${scene} ${silenced || (asks && live) ? "is-asking" : ""} ${song ? `look-${look}` : ""} ${live ? "is-live" : ""} ${light ? "is-light" : ""} ${tubeUp ? "has-tube" : ""} ${tint ? "is-tinted" : ""} ${boiling ? "is-boil" : ""} ${tools ? "is-tools" : ""} ${covered ? "is-covered" : ""} ${covered && v.deck?.song?.sing ? "is-sing" : ""}`}
+      className={`dj-stage tvx is-${stage} is-scene-${scene} ${silenced || (asks && live) ? "is-asking" : ""} ${song ? `look-${look}` : ""} ${live ? "is-live" : ""} ${light ? "is-light" : ""} ${tubeUp ? "has-tube" : ""} ${tint ? "is-tinted" : ""} ${boiling ? "is-boil" : ""} ${tools ? "is-tools" : ""} ${covered ? "is-covered" : ""} ${covered && v.deck?.song?.sing ? "is-sing" : ""} ${upClose ? "is-near" : ""}`}
       style={tintStyle(tint)}
       ref={root}
     >
@@ -567,7 +584,7 @@ export default function TvDj({ v }: { v: DjView }) {
         />
       )}
       {/* (all night, whole songs too: over the video when it's over the whole TV; the host can turn her off from their phone) */}
-      {live && v.phase !== "end" && v.dancer !== false && <Coach clock={coachClock} mood={mood} look={look} outfit={outfit} first={danceFirst} light={light} over={covered} />}
+      {live && v.phase !== "end" && v.dancer !== false && <Coach clock={coachClock} mood={mood} look={look} outfit={outfit} drawn={drawn} first={danceFirst} light={light} over={covered} act={act} onNear={setUpClose} />}
       {live && v.deck && (
         <TubePlayer
           v={v}

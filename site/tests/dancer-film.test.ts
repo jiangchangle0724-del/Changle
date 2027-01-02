@@ -19,7 +19,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DANCE_BEATS, DANCES, lookOf, LOOKS, OUTFITS } from "../src/party/dj/dancer/dances";
 import { beatAt, ownBeats, placeAt } from "../src/party/dj/film/beats";
-import { filmAt, filmBpm, filmFile, type FilmId, filmOn, filmRate, FILMS, FILMS_MADE, goesOn, idleFilm, RETIRED, standOf, STANDS, tapeFile, TAPES_MADE } from "../src/party/dj/film/films";
+import { ACT_BPM, actIn, actRate, ACTS, filmAt, filmBpm, filmFile, type FilmId, filmOn, filmRate, FILMS, FILMS_MADE, goesOn, idleFilm, RETIRED, standOf, STANDS, tapeFile, TAPES_MADE, WARDROBE, wearFor } from "../src/party/dj/film/films";
 import { loopFile } from "../src/party/dj/DancerLoop";
 import { readFilm, Reel, type FilmFile, type Picture } from "../src/party/dj/film/reel";
 
@@ -42,7 +42,9 @@ const webp = (b: Uint8Array) => {
 };
 const films = new Map<string, FilmFile>();
 let heaviest = 0;
-for (const f of FILMS) {
+/** the films that are WebP pictures (and a video as well), and the ones only made as video (since Jan 1) */
+const PICTURES = FILMS.filter((f) => !f.video);
+for (const f of PICTURES) {
   const path = join(here, "public", filmFile(f.id).split("?")[0]);
   if (!existsSync(path)) {
     ok(false, `${f.id}: its film is there`);
@@ -65,7 +67,7 @@ for (const f of FILMS) {
   const leap = Math.max(...t.map((x, i) => (f.part && i === t.length - 1 ? 0 : Math.abs(t[(i + 1) % t.length] - x)))) * fps;
   ok(t.length === h.frames + (h.over ?? 0) && far > 0.02 && far < 0.4 && (f.part || Math.abs(Math.max(...t) + Math.min(...t)) < 0.002) && leap < 2.4, `${f.id}: where she is on the stage, frame by frame: ${(far * 100).toFixed(0)} cm to either side at most, ${leap.toFixed(1)} m a second at the fastest`);
 }
-for (const f of FILMS.filter((x) => x.part)) {
+for (const f of PICTURES.filter((x) => x.part)) {
   const on = FILMS.find((x) => goesOn(f, x));
   const a = films.get(f.id);
   if (!a) continue;
@@ -79,7 +81,7 @@ for (const f of FILMS.filter((x) => x.part)) {
 ok(heaviest < 9.5e6, `none heavier than a TV should fetch for one dance (the heaviest ${(heaviest / 1e6).toFixed(1)} MB)`);
 const there = existsSync(dir) ? readdirSync(dir) : [];
 // (`loop`: the small pictures for a screen that can't play the films, DancerLoop.tsx)
-const used = [...FILMS.map((f) => f.id), ...RETIRED].map((id) => `${id}.film`).concat("loop", "tape");
+const used = [...PICTURES.map((f) => f.id), ...RETIRED].map((id) => `${id}.film`).concat("loop", "tape");
 ok(RETIRED.every((id) => !FILMS.some((f) => f.id === id)), `what's been retired is in no song (${RETIRED.join(", ") || "none"})`);
 for (const look of LOOKS) {
   const path = join(here, "public", loopFile(look).split("?")[0]);
@@ -92,7 +94,7 @@ ok(there.every((f) => used.includes(f)), `nothing in the folder the page doesn't
 const stood = STANDS.map((k) => ({ k, by: FILMS.filter((f) => `${f.dance} ${f.wears}` === k).map(standOf) }));
 ok(stood.length > 0 && stood.every(({ by }) => by.length > 0 && by.every((x) => x === by[0] && x > 0 && x <= 0.2)), `where she stands for the dances with her arms wide: ${stood.map(({ k, by }) => `${k} ${by[0] ?? "?"} m`).join(", ")}`);
 const made = createHash("sha256");
-for (const f of FILMS.map((x) => `${x.id}.film`).sort()) if (existsSync(join(dir, f))) made.update(f).update(readFileSync(join(dir, f)));
+for (const f of PICTURES.map((x) => `${x.id}.film`).sort()) if (existsSync(join(dir, f))) made.update(f).update(readFileSync(join(dir, f)));
 const now = made.digest("hex").slice(0, 8);
 ok(FILMS_MADE === now, `their addresses are this making of them (films.ts: FILMS_MADE = "${now}")`);
 
@@ -100,10 +102,13 @@ ok(FILMS_MADE === now, `their addresses are this making of them (films.ts: FILMS
 const tapes = createHash("sha256");
 const wrong: string[] = [];
 let weigh = 0;
-for (const id of FILMS.map((f) => f.id).sort()) {
+/** every video there is, by what it is: its header, and the picture a longer dance goes on into */
+const heads = new Map<string, FilmFile["head"]>();
+for (const f of [...FILMS, ...ACTS].sort((a, b) => (a.id < b.id ? -1 : 1))) {
+  const { id } = f;
   const path = join(here, "public", tapeFile(id).split("?")[0]);
   const film = films.get(id);
-  if (!existsSync(path) || !film) {
+  if (!existsSync(path) || (!film && !f.video)) {
     wrong.push(`${id} (none)`);
     continue;
   }
@@ -111,36 +116,72 @@ for (const id of FILMS.map((f) => f.id).sort()) {
   weigh += u.length;
   tapes.update(id).update(u);
   const { head: h, bytes, at } = readFilm(u.buffer.slice(u.byteOffset, u.byteOffset + u.byteLength) as ArrayBuffer);
+  heads.set(id, h);
   const { video: v, sizes: _sizes, ...says } = h;
-  const { sizes: _was, ...said } = film.head;
+  // (one that's only a video says of itself what the page's list does)
+  const { sizes: _was, ...said } = film?.head ?? h;
+  const so = film || (h.id === id && h.dance === f.dance && h.outfit === f.wears && Math.abs(h.bpm - f.bpm!) < 0.5 && h.beats === f.beats && h.over !== undefined && Math.abs(h.frames / ((h.beats / h.bpm) * 60) - 24) < 0.5 && u.length < 24e6);
   // (H.264 as a stream: a picture begins with its mark, 9; one that stands on its own has the stream's own settings, 7 and 8, before it)
   const begins = (i: number) => bytes[at[i]] === 0 && bytes[at[i] + 2] === 0 && bytes[at[i] + 3] === 1 && (bytes[at[i] + 4] & 31) === 9;
   const own = (i: number) => [...Array(40).keys()].some((k) => bytes[at[i] + k] === 0 && bytes[at[i] + k + 1] === 0 && bytes[at[i] + k + 2] === 1 && (bytes[at[i] + k + 3] & 31) === 7);
-  const fine = v && /^avc1\.6400(1|2)[0-9A-F]$/.test(v.codec) && v.high >= (h.h * 7) / 4 && v.high % 2 === 0 && v.high - (h.h * 7) / 4 < 2 && v.key >= 8 && v.key <= 48 && JSON.stringify(says) === JSON.stringify(said) && h.sizes.length === film.head.sizes.length && h.sizes.every((_, i) => begins(i) && own(i) === (i % v.key === 0)) && u.length < 6e6;
+  const fine = so && v && /^avc1\.6400(1|2)[0-9A-F]$/.test(v.codec) && v.high >= (h.h * 7) / 4 && v.high % 2 === 0 && v.high - (h.h * 7) / 4 < 2 && v.key >= 8 && v.key <= 48 && JSON.stringify(says) === JSON.stringify(said) && h.sizes.length === film.head.sizes.length && h.sizes.every((_, i) => begins(i) && own(i) === (i % v.key === 0)) && u.length < 6e6;
   if (!fine) wrong.push(id);
 }
 ok(!wrong.length, `each film as a video too, the same dance picture for picture, every one a second standing on its own (${(weigh / 1e6).toFixed(0)} MB in all)${wrong.length ? `: not ${wrong.join(", ")}` : ""}`);
 const taped = existsSync(join(dir, "tape")) ? readdirSync(join(dir, "tape")) : [];
-ok(taped.every((f) => FILMS.some((x) => `${x.id}.tape` === f)), "and none the page doesn't use");
+ok(taped.every((f) => [...FILMS, ...ACTS].some((x) => `${x.id}.tape` === f)), "and none the page doesn't use");
+{
+  // (the parts of a longer dance that's only on video join on as well: as long, and where one ends on the stage the next begins)
+  const apart = FILMS.filter((f) => f.video).filter((f) => {
+    const on = FILMS.find((x) => goesOn(f, x));
+    const [a, b] = [heads.get(f.id), on && heads.get(on.id)];
+    if (!a || !on) return !a || a.over !== 0;
+    return !b || a.over !== 1 || Math.abs(a.travel![a.frames] - b.travel![0]) > 1e-3 || (a.box ? [0, 1, 2].some((k) => Math.abs(a.box![a.frames][k] - b.box![0][k]) > 2e-3) : false);
+  });
+  ok(!apart.length, `the parts of a dance that's only on video go on one into the next (${apart.map((f) => f.id).join(", ") || "all"})`);
+}
+{
+  /* Her walk up to the glass (Jan 1): in everything she wears, or something else put on for it; as a still camera saw it, she comes more than two metres nearer
+     and is back in her place at the end; no picture of it past the half of the stage that's hers then (the video stands in the other half: nothing may lie over it) */
+  const worn = [...new Set(FILMS.map((f) => f.wears))];
+  ok(worn.every((w) => actIn(w)) && ACTS.every((a) => actIn(a.wears) === a && a.video && a.beats === 32 && a.bpm === ACT_BPM), `one in each thing she wears, or what she changes into for it (${worn.filter((w) => actIn(w).wears !== w).map((w) => `${w}: ${actIn(w).wears}`).join(", ") || "each its own"})`);
+  const off: string[] = [];
+  for (const a of ACTS) {
+    const h = heads.get(a.id);
+    if (!h?.box || !h.ground || !h.eye || h.box.length !== h.frames || h.ground.length !== h.frames) {
+      off.push(`${a.id}: not what a still camera saw`);
+      continue;
+    }
+    const z = h.ground.map((g) => g[1]);
+    const near = h.eye[2] / (h.eye[2] - Math.max(...z));
+    if (near < 2 || near > 4 || Math.abs(z[0]) > 0.25 || Math.abs(z[z.length - 1]) > 0.35) off.push(`${a.id}: ${near.toFixed(1)} times as big, from ${z[0]} back to ${z[z.length - 1]}`);
+    // (on the stage: her place is 194 along it, 309.8 pixels to a metre; the video begins at 832 then: styles/dj-tv.css)
+    const right = Math.max(...h.box.map((b) => 194 + (b[0] + (b[2] * h.w) / h.h / 2) * 309.8));
+    if (right > 1010) off.push(`${a.id}: as far as ${right.toFixed(0)} along the stage`);
+  }
+  ok(!off.length, `she comes up to the glass and goes back (${off.join("; ") || `all ${ACTS.length}`})`);
+  const speeds = Array.from({ length: 121 }, (_, i) => 60 + i).map((bpm) => (bpm * actRate(bpm)) / ACT_BPM);
+  ok(Math.min(...speeds) > 0.8 && Math.max(...speeds) < 1.2, `to any song, near as fast as she walked (${Math.min(...speeds).toFixed(2)} to ${Math.max(...speeds).toFixed(2)})`);
+}
 const tapesNow = tapes.digest("hex").slice(0, 8);
 ok(TAPES_MADE === tapesNow, `their addresses too (films.ts: TAPES_MADE = "${tapesNow}")`);
 
 /* ---- 2 ---- */
-{
+for (const video of [false, true]) {
   const bad = new Set<string>();
   const seen = new Set<string>();
   // (a song's look is its tempo's; the DJ plays at 125, whichever stretch of the night it is)
   const played = new Set(Array.from({ length: 61 }, (_, i) => 60 + i * 2).map((bpm) => `${lookOf(bpm, "warm")} ${bpm}`));
   for (const look of LOOKS) played.add(`${look} 125`);
   for (const look of LOOKS)
-    for (const outfit of OUTFITS[look])
+    for (const outfit of video ? WARDROBE[look] : OUTFITS[look])
       for (const bpm of [...played].filter((x) => x.startsWith(`${look} `)).map((x) => Number(x.split(" ")[1]))) {
         // (a song's first twenty-odd turns: where each begins, till all of them have been on twice)
         const song: { film: FilmId; from: number }[] = [];
         /** the beat this dance began on */
         let since = 0;
         for (let b = 0; song.length < 24; ) {
-          const on = filmOn(b, look, bpm, outfit);
+          const on = filmOn(b, look, bpm, outfit, 0, video);
           if (!on) break;
           // (a dance begins on one of the song's eights: she's at its first beat, or within half a beat of it; its next film where the one before stopped)
           const begins = (on.film.part ?? 1) === 1;
@@ -150,7 +191,7 @@ ok(TAPES_MADE === tapesNow, `their addresses too (films.ts: TAPES_MADE = "${tape
           if (on.left < 7) bad.add(`${look} ${bpm}: ${on.film.id} is on for ${on.left} beats`);
           song.push({ film: on.film, from: b });
           // (just before its end it's still on, near its end, and says what comes)
-          const end = filmOn(b + on.left - 0.01, look, bpm, outfit)!;
+          const end = filmOn(b + on.left - 0.01, look, bpm, outfit, 0, video)!;
           if (end.film !== on.film || Math.abs(end.left - 0.01) > 1e-6 || end.next !== on.next) bad.add(`${look} ${bpm}: ${on.film.id} changes inside its turn`);
           const { rate } = filmRate(on.film, bpm);
           const rounds = (on.left * rate) / (on.film.loop ?? 1);
@@ -177,9 +218,9 @@ ok(TAPES_MADE === tapesNow, `their addresses too (films.ts: TAPES_MADE = "${tape
         const wears = [...new Set(on.map((f) => f.wears))];
         if (wears.length > 1 && wears.some((w) => on.every((f) => FILMS.some((x) => x.dance === f.dance && x.wears === w)))) bad.add(`${look} ${bpm} ${outfit}: changes into ${wears.join(", ")}`);
         // (another song: the same dances, begun with another of them)
-        const starts = new Set(Array.from({ length: 12 }, (_, k) => filmOn(0, look, bpm, outfit, k * 7 + 3)!.film));
+        const starts = new Set(Array.from({ length: 12 }, (_, k) => filmOn(0, look, bpm, outfit, k * 7 + 3, video)!.film));
         if (starts.size !== new Set(on.map((f) => f.dance)).size || [...starts].some((f) => (f.part ?? 1) > 1)) bad.add(`${look} ${bpm}: songs start with ${[...starts].map((f) => f.id).join(", ")}`);
-        for (const b of [1, 31, 33, 100, 640.5]) if (filmAt(b, look, bpm, outfit)?.id !== [...song].reverse().find((x) => x.from <= b)?.film.id && b < song[23].from) bad.add(`${look} ${bpm}: not the film whose turn it is at ${b}`);
+        for (const b of [1, 31, 33, 100, 640.5]) if (filmAt(b, look, bpm, outfit, 0, video)?.id !== [...song].reverse().find((x) => x.from <= b)?.film.id && b < song[23].from) bad.add(`${look} ${bpm}: not the film whose turn it is at ${b}`);
       }
   ok(!bad.size, `every song from 60 to 180, and the DJ in every stretch, has films: two dances or more of the look's own, near how they were danced, one outfit all song (${[...bad].slice(0, 6).join("; ") || "all"})`);
   // (the one she goes slowly to when no song's on may be in none)

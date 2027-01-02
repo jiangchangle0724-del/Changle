@@ -3,7 +3,7 @@ import { DANCE_BEATS, type Look } from "./dancer/dances";
 import { gels, HIGH_M, makeScreen } from "./film/draw";
 import { fetchFilm, Reel } from "./film/reel";
 import { Tape, tapes } from "./film/tape";
-import { FILMS, filmFile, filmOn, filmRate, goesOn, idleFilm, standOf, tapeFile, type FilmId } from "./film/films";
+import { ACT_BPM, actIn, actRate, FILMS, filmFile, filmOn, filmRate, goesOn, idleFilm, standOf, tapeFile, type FilmId } from "./film/films";
 import { oops } from "../../lib/oops";
 import { anyGl, glOf, ratioFor, SLOW_MS, watchFrames } from "./robot3d";
 
@@ -44,6 +44,18 @@ const SPOT = 0.45;
 const SPOT_MS = 250;
 /** How many films are kept (each four or five megabytes). */
 const KEEP = 4;
+/**
+ * She comes up to the glass (films.ts ACTS): by herself once a song, between two of her dances, from this far into it (s); called from a phone, on the next
+ * bar, and a call waits this long for her film to come (ms).
+ */
+const BY_HERSELF_S = 42;
+const CALL_MS = 20_000;
+/** her light stays where she dances: gone by when she's this much nearer (m) */
+const LEAVES_M = 1.1;
+/** The floor she stands on at her place, from the top of her corner of the stage (.dj-coach, dj.css), in its heights. */
+const FLOOR = 707 / 760;
+/** What the TV page says of her walk up to the glass: whether she may now, how many times a phone has called her, which song this is, and how long it still goes (s; null: nobody knows). */
+export type Act = { may: boolean; calls: number; song: string | null; left: number | null };
 
 /**
  * The dancer on the big screen as a film (film/reel.ts says why): her films fetched as the music wants them, their frames
@@ -51,7 +63,7 @@ const KEEP = 4;
  * a file that can't be had, no film for this music, or a TV that can't read her frames fast enough. The figure drawn on the
  * page (Dancer3D) goes on from there. `first`: which of her dances this song starts with (any number, the song's own).
  */
-export function DancerFilm({ clock, look, outfit, first, light = false, onReady, onFail }: { clock: Clock; look: () => Look; outfit: () => string; first?: () => number; light?: boolean; onReady: () => void; onFail: (why: "slow" | "none" | "failed") => void }) {
+export function DancerFilm({ clock, look, outfit, first, light = false, act, onNear, onReady, onFail }: { clock: Clock; look: () => Look; outfit: () => string; first?: () => number; light?: boolean; act?: () => Act; /** she's on her way up to the glass, or back in her place */ onNear?: (on: boolean) => void; onReady: () => void; onFail: (why: "slow" | "none" | "failed") => void }) {
   const box = useRef<HTMLDivElement>(null);
   const ready = useRef(onReady);
   const fail = useRef(onFail);
@@ -59,6 +71,10 @@ export function DancerFilm({ clock, look, outfit, first, light = false, onReady,
   const outfitNow = useRef(outfit);
   const firstNow = useRef(first);
   firstNow.current = first;
+  const actNow = useRef(act);
+  actNow.current = act;
+  const nearNow = useRef(onNear);
+  nearNow.current = onNear;
   ready.current = onReady;
   fail.current = onFail;
   lookNow.current = look;
@@ -80,11 +96,15 @@ export function DancerFilm({ clock, look, outfit, first, light = false, onReady,
     const stepFor = (r: Reel) => (r instanceof Tape ? 1 : 1 + ease);
     /** her films as video, where the browser can read one picture at a time; not, once that's gone wrong here */
     let video = true;
+    /** whether it can (null: not known for a moment yet) */
+    let reads: boolean | null = null;
+    void tapes().then((can) => (reads = can));
     const canvas = document.createElement("canvas");
     const stop = (why?: Is) => {
       if (over) return;
       over = true;
       cancelAnimationFrame(raf);
+      if (near) nearNow.current?.(false);
       for (const r of reels.values()) r.dispose();
       screen?.dispose();
       canvas.remove();
@@ -134,6 +154,36 @@ export function DancerFilm({ clock, look, outfit, first, light = false, onReady,
     let tall = 1;
     /** the stage's pixels to a metre of hers */
     let perM = 310;
+    /** her canvas's place in her corner of the stage, its own pixels to one of the stage's, and where she stands at home in it */
+    let home = { x: 293, floor: 707, scale: 1 };
+    const measure = () => {
+      // (her canvas as sharp as it's shown, and no sharper than her frames)
+      const k = Math.min(1.25, ratioFor(el)) * COARSER[ease];
+      const w = Math.round(el.clientWidth * k);
+      const h = Math.round(el.clientHeight * k);
+      if (w && h && (canvas.width !== w || canvas.height !== h)) Object.assign(canvas, { width: w, height: h });
+      // (her frame as high as her place on the stage; the canvas goes on below it, for the floor. Measured once a second: every frame it made the page lay itself out)
+      const high = coach?.clientHeight || el.clientHeight;
+      tall = high / (el.clientHeight || 1);
+      perM = high / HIGH_M;
+      home = { x: (coach?.clientWidth || el.clientWidth) / 2 - el.offsetLeft, floor: high * FLOOR - el.offsetTop, scale: w / (el.clientWidth || 1) };
+    };
+    /** she's out of her corner, on her way to the glass: her canvas is half the stage then */
+    let near = false;
+    const come = (on: boolean) => {
+      if (on === near) return;
+      near = on;
+      el.classList.toggle("is-near", on);
+      measure();
+      nearNow.current?.(on);
+    };
+    /** her walk up to the glass: its film, the beats of the song it's on from and till (ahead of it too: she's asked for from the next bar on) */
+    let walk: { film: FilmId; from: number; till: number } | null = null;
+    let calls = actNow.current?.().calls ?? 0;
+    let calledAt = -1e9;
+    /** the song she came up in by herself last, and the film of it kept here for the next time */
+    let cameIn: string | null = null;
+    let kept = "";
     let slid = "";
     /** where her light stands, metres to the right of her place */
     let lit = Number.NaN;
@@ -157,7 +207,7 @@ export function DancerFilm({ clock, look, outfit, first, light = false, onReady,
     let coming: string[] = [];
     /** The films longest here let go, but for the one that's on and those after it. */
     const tidy = () => {
-      const old = [...reels.keys()].filter((id) => id !== cur?.film.id && !coming.includes(id));
+      const old = [...reels.keys()].filter((id) => id !== cur?.film.id && id !== kept && !coming.includes(id));
       for (const id of old.slice(0, Math.max(0, reels.size - (light ? 2 : KEEP)))) {
         reels.get(id)!.dispose();
         reels.delete(id);
@@ -204,60 +254,67 @@ export function DancerFilm({ clock, look, outfit, first, light = false, onReady,
         if (g !== gel) lamps = gels((gel = g));
         beamK = kOf("--beam-k", beamK);
         flashK = kOf("--flash-k", flashK);
-        // (her canvas as sharp as it's shown, and no sharper than her frames)
-        const k = Math.min(1.25, ratioFor(el)) * COARSER[ease];
-        const w = Math.round(el.clientWidth * k);
-        const h = Math.round(el.clientHeight * k);
-        if (w && h && (canvas.width !== w || canvas.height !== h)) Object.assign(canvas, { width: w, height: h });
-        // (her frame as high as her place on the stage; the canvas goes on below it, for the floor. Measured once a second: every frame it made the page lay itself out)
-        tall = (coach?.clientHeight || el.clientHeight) / (el.clientHeight || 1);
-        perM = (coach?.clientHeight || el.clientHeight) / HIGH_M;
+        measure();
       }
+      if (reads === null) return;
       const b = clock.beat();
       const on = Number.isFinite(b) && b >= 0;
       const bpm = clock.bpm() || 120;
       const only = import.meta.env.DEV ? (window as unknown as { __djFilm?: string }).__djFilm : undefined;
       const pick = only ? FILMS.find((f) => f.id === only) : undefined;
-      const now = on && !pick ? filmOn(b, lookNow.current(), bpm, outfitNow.current(), firstNow.current?.() ?? 0) : null;
-      const want = pick ?? (on ? now?.film : idleFilm());
+      const see = (beat: number) => filmOn(beat, lookNow.current(), bpm, outfitNow.current(), firstNow.current?.() ?? 0, reads! && video);
+      const now = on && !pick ? see(b) : null;
+      const rateOf = (f: FilmId) => (f.bpm === ACT_BPM && f.dance === "closer" ? actRate(bpm) : filmRate(f, bpm).rate);
+      // up to the glass: when a phone calls her, from the next bar on; by herself once a song, where one of her dances ends
+      const a = actNow.current?.();
+      if (a && a.calls !== calls) {
+        calls = a.calls;
+        calledAt = t;
+      }
+      const may = !!a?.may && on && !!now && reads && video;
+      if (walk && (!may || b >= walk.till || b < walk.from - 12)) walk = null;
+      if (may && !walk && cur && !next) {
+        const film = actIn(now!.film.wears);
+        const secs = (b * 60) / bpm;
+        const called = t - calledAt < CALL_MS;
+        const due = !called && !still.matches && a!.song !== null && a!.song !== cameIn && secs > BY_HERSELF_S && now!.left < SOON && (a!.left ?? 99) > 30;
+        // (its film here before anybody asks)
+        if ((called || secs > 12) && !reels.has(film.id)) void load(film).catch(() => {});
+        const r = reels.get(film.id);
+        if (r) kept = film.id;
+        if (r && (called || due)) {
+          r.at(0);
+          const flash = film.wears === cur.film.wears ? NEXT : CHANGE;
+          const soonest = b + ((flash.s / 2 + 0.05) * bpm) / 60;
+          const from = called ? Math.ceil(soonest / 4) * 4 : b + now!.left;
+          if (from >= soonest && r.has(0)) {
+            walk = { film, from, till: from + film.beats! / actRate(bpm) };
+            calledAt = -1e9;
+            cameIn = a!.song;
+          }
+        }
+      }
+      const walking = walk && b >= walk.from ? walk : null;
+      const want = walking?.film ?? pick ?? (on ? now?.film : idleFilm());
       if (!want && !cur) return stop("failed");
       if (cur?.reel.broken || next?.reel.broken) noVideo();
       /** when the film that's wanted began */
-      const from = now ? b - now.beat / filmRate(now.film, bpm).rate : pick ? b - (b % ((pick.beats ?? DANCE_BEATS) / filmRate(pick, bpm).rate)) : 0;
+      const from = walking ? walking.from : now ? b - now.beat / filmRate(now.film, bpm).rate : pick ? b - (b % ((pick.beats ?? DANCE_BEATS) / filmRate(pick, bpm).rate)) : 0;
       if (want) {
         if (!reels.has(want.id))
           void load(want).catch(() => {
             if (!cur) stop("failed");
           });
         if (now && cur) {
-          const two = light ? null : filmOn(b + now.left + 0.01, lookNow.current(), bpm, outfitNow.current(), firstNow.current?.() ?? 0)?.next;
+          const two = light ? null : see(b + now.left + 0.01)?.next;
           coming = [now.next.id, ...(two ? [two.id] : [])];
           if (!reels.has(now.next.id)) void load(now.next).catch(() => {});
           else if (two && !reels.has(two.id)) void load(two).catch(() => {});
         }
       }
       /** where a film is now: on the song's beat (half-time to one too fast for it), or slowly at its own tempo */
-      // (one that isn't on yet: at its start)
-      const beatOf = (f: FilmId, r: Reel, since: number) => (on ? (b - since) * filmRate(f, bpm).rate : r === cur?.reel ? easy.at + ((t - easy.t) / 60_000) * r.film.head.bpm * EASY : 0);
-      // (a song paused, dragged, or over and the next one on: she goes on from where she is, slowly while there's no beat, and from there on the new one's. Jan 2: counted
-      // from where the last one had been, or from no number at all, she stood like a photo till her next film was here)
-      if (on !== was || (on && Math.abs(b - lastB - (gap * bpm) / 60_000) > 0.5)) {
-        was = on;
-        if (!on) easy = { at: cur?.at ?? 0, t };
-        else {
-          if (cur) cur.from = b - cur.at / filmRate(cur.film, bpm).rate;
-          if (next && !next.swapped) next.from = b;
-          // (the same film, but the song has her somewhere else in it by now: over to there in the flash, not in a jump)
-          else if (cur && want?.id === cur.film.id && Math.abs((b - from) * filmRate(want, bpm).rate - cur.at) > 0.5) next = { film: want, reel: cur.reel, from, at: t, flash: NEXT, swapped: false };
-        }
-      }
-      lastB = b;
-      /** a film comes on, `from` that beat of the song */
-      const put = (film: FilmId, reel: Reel, since: number) => {
-        cur = { film, reel, from: since, at: 0, frame: -1, then: -1 };
-        easy = { at: 0, t };
-      };
-      if (cur && want && cur.film.id === want.id && (!next || next.swapped || next.film.id !== want.id)) cur.from = from;
+      const beatOf = (f: FilmId, r: Reel, since: number) => (on ? (b - since) * rateOf(f) : (((t - start) / 60_000) * r.film.head.bpm) * EASY);
+      if (cur && want && cur.film.id === want.id) cur.from = from;
       if (want && (!cur || (!next && cur.film.id !== want.id))) {
         const r = reels.get(want.id);
         const p = r?.at(r.frameAt(beatOf(want, r, from)));
@@ -279,12 +336,19 @@ export function DancerFilm({ clock, look, outfit, first, light = false, onReady,
           // (a dance played through is over and the next one isn't here yet, the line's slow: this one once more, not standing still)
           next = { film: cur.film, reel: cur.reel, from: on ? b : 0, at: t, flash: NEXT, swapped: false };
         }
-      } else if (now && cur && !next && now.next.id !== cur.film.id) {
+      } else if (walk && !walking && cur && !next) {
+        // her walk: the flash begun so that it's brightest, and she steps out of it, on the bar
+        const r = reels.get(walk.film.id);
+        const flash = walk.film.wears === cur.film.wears ? NEXT : CHANGE;
+        const wait = ((walk.from - b) * 60_000) / bpm - flash.s * 500;
+        r?.at(0);
+        if (r && wait < Math.min(gap, 400)) next = { film: walk.film, reel: r, from: walk.from, at: t + Math.max(0, wait), flash, swapped: false };
+      } else if (now && cur && !next && !walk && now.next.id !== cur.film.id) {
         // the one after: its first frames ready, and the flash begun so that it's brightest, and she's in the next dance, on the beat
         const r = reels.get(now.next.id);
         if (r && now.left < SOON) {
           // (its first beat may be a little way into it, or at the end of the round before: beats.ts)
-          const then = filmOn(b + now.left + 1e-3, lookNow.current(), bpm, outfitNow.current(), firstNow.current?.() ?? 0);
+          const then = see(b + now.left + 1e-3);
           const into = then?.film.id === now.next.id ? then.beat : 0;
           const start = r.frameAt(into);
           r.at(start);
@@ -305,7 +369,8 @@ export function DancerFilm({ clock, look, outfit, first, light = false, onReady,
         if (k >= 0.5 && !next.swapped) {
           next.swapped = true;
           cur.reel.rest();
-          put(next.film, next.reel, next.from);
+          cur = { film: next.film, reel: next.reel, from: next.from, frame: -1, then: -1 };
+          come(next.film.dance === "closer");
         }
         if (k >= 1) {
           next = null;
@@ -365,12 +430,28 @@ export function DancerFilm({ clock, look, outfit, first, light = false, onReady,
       const wide = (high * cur.reel.film.head.w) / cur.reel.film.head.h;
       // where she stands for this dance, beside the video (over one that fills the TV there's room for her arms), and where the dance takes her from
       // there: her canvas goes with her (it's only as wide as her arms), her feet stay on the floor
-      const stand = coach?.classList.contains("is-over") ? 0 : standOf(cur.film);
-      const aside = cur.reel.aside(at);
+      const there = cur.reel.seen(at);
+      const stand = there || coach?.classList.contains("is-over") ? 0 : standOf(cur.film);
+      const aside = there ? 0 : cur.reel.aside(at);
       lit = Number.isNaN(lit) || still.matches ? stand : lit + (stand - lit) * (1 - Math.exp(-gap / SPOT_MS));
       const slide = stand + aside ? `translate3d(${((stand + aside) * perM).toFixed(2)}px, 0, 0)` : "";
       if (slide !== slid) el.style.transform = slid = slide;
-      screen!.draw({ frame: [(w - wide) / 2, 0, wide, high], tall: cur.reel.film.head.h, foot: cur.reel.film.head.foot, tween, apart: place.apart, far: cur.reel.film.head.far, spotAt: ((lit - stand + (SPOT - 1) * aside) * high) / HIGH_M, lift, beam: beamK, flash, shows: Math.min(1, (t - shown) / 600), ...lamps, seconds: still.matches ? 0 : (t - start) / 1000 });
+      // where her picture goes, where she stands on the floor and how big she is there
+      let her = { frame: [(w - wide) / 2, 0, wide, high] as [number, number, number, number], foot: high * cur.reel.film.head.foot, mid: w / 2, m: high / HIGH_M };
+      let away = 0;
+      if (there) {
+        // (the camera stood still: as much nearer as she is, so much bigger; the floor under her comes nearer too, down past the TV's edge)
+        const { eye, w: fw, h: fh } = cur.reel.film.head;
+        const k = eye![2] / (eye![2] - there.ground[1]);
+        const s = home.scale;
+        const tallM = there.box[2] * perM * s;
+        const wideM = (tallM * fw) / fh;
+        const x = home.x * s;
+        const y = (home.floor - eye![1] * perM) * s;
+        her = { frame: [x + there.box[0] * perM * s - wideM / 2, y - there.box[1] * perM * s - tallM / 2, wideM, tallM], foot: y + eye![1] * k * perM * s, mid: x + there.ground[0] * k * perM * s, m: perM * k * s };
+        away = Math.min(1, Math.max(0, there.ground[1] / LEAVES_M));
+      }
+      screen!.draw({ ...her, tall: cur.reel.film.head.h, tween, apart: place.apart, far: cur.reel.film.head.far, spotAt: ((lit - stand + (SPOT - 1) * aside) * high) / HIGH_M, lift, beam: beamK * (1 - away), flash, shows: Math.min(1, (t - shown) / 600), ...lamps, seconds: still.matches ? 0 : (t - start) / 1000 });
       if (import.meta.env.DEV) tell("on", { film: cur.film.id, stand, frame: cur.frame, late: p?.late ?? -1, step: cur.reel.step, ease, video: cur.reel instanceof Tape, films: [...reels.keys()], next: next?.film.id ?? null, beat: at, song: on ? b : null, left: now?.left ?? null, bpm: on ? bpm : null, t });
     };
     raf = requestAnimationFrame(frame);
