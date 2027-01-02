@@ -57,6 +57,8 @@ function seat(code: string) {
     if (NAMES[next] !== SLEEPS) does(next, { a: "here", after: last }, 900);
   };
   setInterval(() => {
+    // (a count that nobody presses in for 75 seconds is given up: a slow Mac's finger needs longer than that)
+    if (room.d.line) return;
     const was = room.d.v;
     room.due();
     const out = room.flush();
