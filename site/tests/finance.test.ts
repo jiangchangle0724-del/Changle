@@ -5,8 +5,12 @@
  *     it looks like a code.
  *  2. Why no code came, as what the page says.
  *  3. The page itself never reads where to go from the address, and leaves for nowhere else.
+ *  5. Its card, for whoever may go in (src/tools/financeWay.ts): straight there with a code, and to nowhere else whatever
+ *     comes back; a new sign-in no more than once in 25 minutes.
  */
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { build } from "esbuild";
 import ts from "typescript";
 import { AUDIENCE, isNonce, MONEY, troubleOf, wayIn } from "../src/tools/financeDoor";
 import { AUDIENCES } from "../worker/handoffCodes";
@@ -161,6 +165,65 @@ for (const [what, changed] of [
   ["a default export", intro.replace("export function FinanceIntro", "export default function FinanceIntro")],
   ["an icon that is a string", intro.replace("{ icon: Download,", '{ icon: "img" as never,')],
 ] as const) ok(changed !== intro && passive(changed).length > 0, `the check catches ${what}`);
+
+// 5. the card's own way in
+{
+  const { outputFiles } = await build({ stdin: { contents: 'export { straightIn } from "./src/tools/financeWay";', resolveDir: fileURLToPath(new URL("..", import.meta.url)), loader: "ts" }, bundle: true, write: false, format: "esm", define: { "import.meta.env.VITE_ROOMS_URL": '"https://rooms.changle.test"' } });
+  const { straightIn } = (await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString("base64")}`)) as { straightIn(id: string): Promise<string> };
+  const nonce = "n".repeat(43);
+  let kept: Record<string, string> = {};
+  let asked: { url: string; init: RequestInit }[] = [];
+  const was = { fetch: globalThis.fetch, now: Date.now };
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: (k: string) => kept[k] ?? null, setItem: (k: string, v: string) => void (kept[k] = v), removeItem: (k: string) => delete kept[k] } });
+  /** what each of the two answers; a function may throw, as a network that is not there does */
+  const answers = (knock: () => Response | Promise<Response>, handoff: () => Response | Promise<Response> = () => Response.json({ code })) => {
+    asked = [];
+    globalThis.fetch = (async (url: string, init: RequestInit) => {
+      asked.push({ url, init });
+      return url.startsWith(MONEY) ? knock() : handoff();
+    }) as typeof fetch;
+  };
+  const front = `${MONEY}/`;
+  answers(() => Response.json({ ok: true, nonce }));
+  Date.now = () => 1_800_000_000_000;
+  eq(await straightIn("u1"), `${MONEY}/#h=${code}`, "a nonce, a code for it, and there with it");
+  eq(JSON.stringify(asked.map(({ url, init }) => [init.method, url, init.credentials])), JSON.stringify([["POST", `${MONEY}/knock`, "include"], ["POST", "https://rooms.changle.test/api/handoff", "same-origin"]]), "the two asked, in order, and nobody else");
+  ok(asked[0].init.body === undefined && asked[0].init.headers === undefined, "MoneyLens is told nothing by it: no body, no header");
+  eq(asked[1].init.body as string, JSON.stringify({ aud: AUDIENCE, nonce }), "the code is for MoneyLens, bound to that nonce");
+  eq(JSON.stringify(kept), JSON.stringify({ "lazysusan.pid": kept["lazysusan.pid"], "changle.money": "u1 1800000000000" }), "kept: who was taken in and when, and neither the nonce nor the code");
+  for (const [later, id, wanted, why] of [
+    [25 * 60_000 - 1, "u1", 0, "pressed again within 25 minutes: still signed in there, nothing is asked"],
+    [25 * 60_000, "u1", 2, "later than that: asked again"],
+    [1, "u2", 2, "somebody else signed in here meanwhile: theirs is asked for"],
+    [-1, "u1", 2, "a clock that was put back"],
+  ] as const) {
+    kept["changle.money"] = "u1 1800000000000";
+    answers(() => Response.json({ ok: true, nonce }));
+    Date.now = () => 1_800_000_000_000 + later;
+    const to = await straightIn(id);
+    ok(asked.length === wanted && to === (wanted ? `${MONEY}/#h=${code}` : front), why);
+  }
+  const offline = () => Promise.reject(new TypeError("offline"));
+  for (const [what, knock, handoff] of [
+    ["no answer", offline],
+    ["a refusal", () => Response.json({ ok: false, why: "origin" }, { status: 403 })],
+    ["an answer that is none", () => new Response("<html>")],
+    ["a nonce that is none", () => Response.json({ ok: true, nonce: "https://elsewhere.example/" })],
+    ["nobody signed in here after all", () => Response.json({ ok: true, nonce }), () => Response.json({ error: "signin" }, { status: 401 })],
+    ["no code", () => Response.json({ ok: true, nonce }), () => Response.json({})],
+    ["a code that is none", () => Response.json({ ok: true, nonce }), () => Response.json({ code: "@elsewhere.example/aaaaaaaaaaaaaaaaaaaa" })],
+    ["no code for want of a network", () => Response.json({ ok: true, nonce }), offline],
+  ] as [string, () => Response | Promise<Response>, (() => Response | Promise<Response>)?][]) {
+    kept = {};
+    answers(knock, handoff);
+    eq(await straightIn("u1"), front, `${what}: its front page, which goes on from there`);
+    ok(!("changle.money" in kept), `${what}: and nobody counts as taken in`);
+  }
+  globalThis.fetch = was.fetch;
+  Date.now = was.now;
+  const source = readFileSync(new URL("../src/tools/financeWay.ts", import.meta.url), "utf8");
+  ok(!/location|document|window|console\.|https?:\/\//.test(source.replace(/\/\*[\s\S]*?\*\//g, "")), "it takes nobody anywhere by itself, reads nothing of the page and has no address of its own");
+}
 
 if (failed) {
   console.log(`\n${failed} failed`);

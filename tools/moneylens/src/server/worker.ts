@@ -21,6 +21,9 @@
  *   main site, which asks the accounts service for a handoff code bound to that nonce and sends
  *   the browser back with it (ARCH-3). Only from this origin's own page: a browser sent to
  *   /enter from anywhere else is shown the page.
+ * - `POST /knock` is the same start, asked for by a page of the main site at a press there: the nonce
+ *   in this origin's cookie, and told to that page, which gets the code for it and comes with it at once.
+ *   Only the main site's own origin is answered.
  * - Everything else is `POST /api/...`, and is refused unless its `Origin` is exactly the one
  *   this Worker is set to answer on (SEC-4; the expected origin is a setting, never read off the
  *   request), the gate is open (SEC-10), its body is of the stated kind and no longer than that
@@ -42,7 +45,8 @@
  *
  * No answer may be kept by anything in between (`no-store`) or rewritten on the way (`no-transform`: Cloudflare's
  * visitor statistics, on for changle.ca, would add their script to the page; OBS-2), framed by anyone, or read as
- * anything but what it says it is (SEC-1). No `Access-Control-*` header is ever sent.
+ * anything but what it says it is (SEC-1). No `Access-Control-*` header is ever sent, but for the main site's own page
+ * at `/knock`, which holds nobody's data.
  *
  * The inbox (assessment 1.33) is the third way in, for statements the person sends: `POST /inbox`, from a phone's
  * share sheet (an iPhone Shortcut), with the inbox's secret as `Authorization: Bearer`, and email to
@@ -220,6 +224,7 @@ async function route(request: Request, env: Env): Promise<Response> {
   if (!config) return refuse(503, "not-set-up");
   const path = new URL(request.url).pathname;
   if (path === "/enter") return enter(request, config);
+  if (path === "/knock") return knock(request, config);
   if (path === "/inbox") return inboxPost(request, env, config);
   if (path.startsWith("/rates/")) return rates(request, env, config, path);
   if (!path.startsWith("/api/")) return page(request, env, config, path);
@@ -310,6 +315,27 @@ function enter(request: Request, config: Config): Response {
   const cookie = nonceCookie(nonce);
   if (!cookie) return refuse(500, "unavailable");
   return reply(302, null, null, [cookie], { Location: `${config.home}/tools/finance?handoff=${nonce}` });
+}
+
+/**
+ * What /enter does, for somebody who presses MoneyLens's card on the main site (site/src/tools/financeWay.ts): the page there
+ * asks for the nonce, gets a code for it from the accounts service, and comes here with the code. Two pages fewer on the way
+ * than by /enter, and the nonce goes to the same page as it does from there, only not in its address.
+ *
+ * Answered only to the main site's own origin, by the browser's own word for where a request comes from, which no page can
+ * set. Anybody else is refused before a nonce is made, and no browser shows another origin's page what is answered here. The
+ * request is a plain one (no body, no header of its own), so nothing is asked beforehand and `OPTIONS` stays refused. Like
+ * /enter, it reads nobody's data, asks nothing of any object, and signs nobody in: that is for the code to do.
+ */
+function knock(request: Request, config: Config): Response {
+  if (request.method !== "POST") return reply(405, JSON.stringify({ ok: false, why: "post-only" }), `${JSON_TYPE}; charset=utf-8`, [], { Allow: "POST" });
+  const from = request.headers.get("Sec-Fetch-Site");
+  if (request.headers.get("Origin") !== config.home || (from !== null && from !== "same-site")) return refuse(403, "origin");
+  if (config.gate.mode === "closed") return refuse(403, "closed");
+  const nonce = newToken();
+  const cookie = nonceCookie(nonce);
+  if (!cookie) return refuse(500, "unavailable");
+  return reply(200, JSON.stringify({ ok: true, nonce }), `${JSON_TYPE}; charset=utf-8`, [cookie], { "Access-Control-Allow-Origin": config.home, "Access-Control-Allow-Credentials": "true", Vary: "Origin" });
 }
 
 /** Trades a handoff code for a session (ARCH-3, T-3). */

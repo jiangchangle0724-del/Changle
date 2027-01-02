@@ -47,7 +47,7 @@ const MARKER = "MARKER-CAFE-MAPLE-7731";
 type Jar = Map<string, string>;
 
 /** What every answer carries (SEC-1), and what none does. */
-function checked(answer: Response): Response {
+function checked(answer: Response, told = false): Response {
   assert.equal(answer.headers.get("Cache-Control"), "no-store, no-transform");
   assert.equal(answer.headers.get("X-Content-Type-Options"), "nosniff");
   assert.equal(answer.headers.get("Referrer-Policy"), "no-referrer");
@@ -56,7 +56,7 @@ function checked(answer: Response): Response {
   assert.equal(answer.headers.get("Cross-Origin-Opener-Policy"), "same-origin");
   assert.match(answer.headers.get("Permissions-Policy") ?? "", /^camera=\(\), microphone=\(\), geolocation=\(\), /);
   assert.match(answer.headers.get("Content-Security-Policy") ?? "", /default-src 'none'; frame-ancestors 'none'/);
-  for (const [name] of answer.headers) assert.ok(!/^access-control-|^x-ml-/i.test(name), `an answer carries ${name}`);
+  for (const [name] of answer.headers) assert.ok(!/^access-control-|^x-ml-/i.test(name) || (told && /^access-control-allow-(?:origin|credentials)$/i.test(name)), `an answer carries ${name}`);
   return answer;
 }
 
@@ -85,6 +85,8 @@ async function send(server: Server, path: string, body: string | Uint8Array | nu
       },
       ...(body === null ? {} : { body: body as BodyInit }),
     }),
+    // (the one answer that may be read by another origin's page, the main site's: /knock)
+    path === "/knock" && origin === MAIN,
   );
   took(jar, answer);
   return answer;
@@ -213,6 +215,27 @@ test("only the app's page, the security contact, /enter and POST /api answer, wi
   const own: Jar = new Map();
   assert.equal(new URL((await send(server, "/enter", null, own, { method: "GET", origin: null, headers: { "Sec-Fetch-Site": "same-origin" } })).headers.get("Location")!).origin, MAIN);
   assert.equal(own.size, 1);
+});
+
+test("from a press on the main site: the nonce told to its page, a code for it, and in; the nonce is this browser's alone", async () => {
+  const jar: Jar = new Map();
+  const knocked = await send(server, "/knock", null, jar, { origin: MAIN, headers: { "Sec-Fetch-Site": "same-site" } });
+  const { ok, nonce } = (await knocked.json()) as { ok: boolean; nonce: string };
+  assert.deepEqual([knocked.status, ok, [...jar]], [200, true, [["__Host-ml-n", nonce]]]);
+  const code = await codeFor(server, A, nonce);
+  // (in a browser that did not ask for it the code is worth nothing)
+  const other: Jar = new Map();
+  await send(server, "/knock", null, other, { origin: MAIN });
+  assert.notEqual((await send(server, "/api/session", JSON.stringify({ code: await codeFor(server, A, nonce) }), other)).status, 200);
+  assert.deepEqual([...other.keys()].filter((name) => name === "__Host-ml"), []);
+  assert.equal((await send(server, "/api/session", JSON.stringify({ code }), jar)).status, 200);
+  assert.deepEqual([...jar.keys()], ["__Host-ml"]);
+  assert.equal((await send(server, "/api/vault", "{}", jar)).status, 200);
+  // anybody else's page: refused, and nothing kept
+  for (const origin of [null, ORIGIN, "https://elsewhere.example"]) {
+    const none: Jar = new Map();
+    assert.deepEqual([await said(await send(server, "/knock", null, none, { origin })), [...none]], [[403, "origin"], []], String(origin));
+  }
 });
 
 test("a request whose Origin is not this origin gets nothing, sync included (T-22)", async () => {

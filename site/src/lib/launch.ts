@@ -70,8 +70,12 @@ export function useToolTaps() {
   };
 }
 
-/** Tile forwards its click (including keyboard activation). Leave new tabs and modified clicks native. */
-export function launchTile(id: keyof typeof colors, name: T, icon: LucideIcon, handOff?: () => void) {
+/**
+ * Tile forwards its click (including keyboard activation). Leave new tabs and modified clicks native.
+ * `way`: where it really leads, for a card whose app is at an address of its own and is asked something first (心里有数's,
+ * tools/financeWay.ts). Its panel is that app's own bright first frame, and the browser leaves once the answer is there.
+ */
+export function launchTile(id: keyof typeof colors, name: T, icon: LucideIcon, handOff?: () => void, way?: () => Promise<string>) {
   return {
     name,
     // its picture has the tool's own name (lib/art.ts); the line icon is for the panel, which must need no download
@@ -81,7 +85,7 @@ export function launchTile(id: keyof typeof colors, name: T, icon: LucideIcon, h
       if (!event || event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const card = event.currentTarget;
       const path = card.pathname === "/go/" ? "/go" : card.pathname;
-      if (card.origin !== location.origin) return;
+      if (card.origin !== location.origin && !way) return;
       event.preventDefault();
       if (active) return;
       active = true;
@@ -91,7 +95,7 @@ export function launchTile(id: keyof typeof colors, name: T, icon: LucideIcon, h
       const panel = document.createElement("div");
       panel.className = "tool-launch";
       panel.setAttribute("role", "status");
-      Object.assign(panel.style, colors[id]);
+      Object.assign(panel.style, way ? paper(5) : colors[id]);
       document.body.append(panel);
       const root = createRoot(panel);
       flushSync(() => root.render(
@@ -129,6 +133,11 @@ export function launchTile(id: keyof typeof colors, name: T, icon: LucideIcon, h
       const timeout = window.setTimeout(clear, 30000);
       window.addEventListener("pageshow", restore);
       window.addEventListener("popstate", clear);
+      if (way) {
+        // (gone back to meanwhile, or given up: then nobody is taken anywhere)
+        void way().then((to) => panel.isConnected && location.assign(to));
+        return;
+      }
       if (workers.includes(path)) {
         location.assign(card.href);
         return;

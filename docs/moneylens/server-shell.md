@@ -56,7 +56,8 @@ The logic stays in plain functions on a `Db`, tested on Node's SQLite as `chunks
 2. Everything under `/api/` is POST, with the exact configured Origin (`fromOurOrigin`; the
    expected origin is a setting, `ORIGIN`, never taken from the request), a stated
    `Content-Type`, and a `Content-Length` under the route's cap. No `Access-Control-*` header is
-   ever sent; `OPTIONS` is refused.
+   ever sent; `OPTIONS` is refused. (One address outside `/api/` answers another origin's page:
+   `POST /knock`, the main site's alone, with a nonce as `/enter` makes one: assessment 1.43.)
 3. `POST /api/session` trades the code: `env.ACCOUNTS.redeem(code, "moneylens")`, the nonce it
    returns compared with the nonce cookie, the gate asked, a fresh token and session id made
    here, `Registry.note(id)`, then `VaultDO.signIn`. The reply sets `__Host-ml` and clears the

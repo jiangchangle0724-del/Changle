@@ -22,6 +22,7 @@ import { beginUsage, countUsage, rememberSource } from "./usage";
 import { Dashboard, HomeWays, Year, Tour } from "./Dashboard";
 import { netWorth } from "../../../src/app/balances";
 import { WorthInfo } from "./Worth";
+import { straight } from "../straight";
 import { standalone } from "./install";
 import { AppNotices } from "./AppNotices";
 import { LicenceLink } from "./MonthCard";
@@ -181,9 +182,18 @@ export function App({ ask: baseAsk = SERVER }: { ask?: Ask }) {
   }, [view.at]);
   /** MoneyLens is closing, from when (ADM-5), as the server said when the page last asked where it stands. */
   const [closing, setClosing] = useState<number | null>(null);
+  /** The page is only just opening: then, and not when it is asked again, somebody can be led straight in (straight.ts). */
+  const opening = useRef(true);
   const start = useCallback(() => {
     setView({ at: "starting" });
-    void arrive(ask, setClosing).then(setView);
+    void arrive(ask, setClosing).then((next) => {
+      const on = opening.current && next.at === "signed-out" && !next.note && straight();
+      opening.current = false;
+      if (!on) return setView(next);
+      location.replace("/enter");
+      // (should nothing come of it, there is the page with its button)
+      setTimeout(() => setView(next), 8000);
+    });
   }, [ask]);
   useEffect(start, [start]);
   // The trip to changle.ca can leave the installed window behind. Check its own session

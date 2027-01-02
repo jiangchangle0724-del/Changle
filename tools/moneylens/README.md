@@ -304,6 +304,15 @@ own sheet takes it, over the page. An export is noted only once the person has i
 the phone shows in a window of its own over the app, and back into it. (All of it seen on an iPhone, 2 January 2027. The door used to
 send people to Safari, which does nothing for the app.)
 
+**Straight in** (`web/app/straight.ts`; assessment 1.43). A session here ends half an hour after it was last used. Whoever comes by
+a link on changle.ca then has made their press there: the page goes to `/enter` by itself, once, and only as it opens. MoneyLens's
+card there (`site/src/tools/financeWay.ts`) takes a shorter way for somebody it is open to: it asks `POST /knock` for the nonce, gets
+the code for it and comes with that. By its own address or icon the page waits for a press, so that a device signed out from
+another one stays out. On an iPhone, in the app changle.ca's icon
+opens, this page is in the same window under a bar with an X (`navigator.standalone` is true in it, and its cookies are that
+app's): the way over `/enter` shows the bar, hides it and shows it again. Nobody signed in on changle.ca meets its sign-in on the
+way, and goes on after it.
+
 With the phone's letters made larger (`web/app/ui/letters.ts`) the page carries `data-large` from a fifth larger on: where a
 name would end in dots it takes another line then, so that the English beside it can still be read.
 
@@ -371,7 +380,7 @@ Rules for whoever adds a screen, each held by `tests/design.test.ts`:
 - Colors, type sizes, corners, shadows and timings come from `tokens.css`.
 - The page keeps four things in the browser: the language, how the offer to install the app stands, public
   exchange rates for accounts in more than one currency (all `localStorage`), and the cache of
-  sealed chunks. Anything more has to be written into the assessment first.
+  sealed chunks; and, for the tab, when a sign-in last started by itself. Anything more has to be written into the assessment first.
 - What may be said about the encryption is VAULT-6's wording and nothing stronger.
 
 Two more, held by the browser check:

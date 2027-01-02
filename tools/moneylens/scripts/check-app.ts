@@ -4,6 +4,7 @@ import { HASHES } from "../src/core/consent";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
+import { build } from "esbuild";
 import { chromium, type Page, type Route } from "playwright-core";
 import { makePdf } from "../tests/pdfmake";
 import { dayOnce } from "../tests/pdflayouts";
@@ -19,6 +20,8 @@ import { RESEARCH_ACCOUNTS, seedResearch } from "../tests/platform/research-fixt
 
 const PORT = Number(process.env.MONEYLENS_TEST_PORT ?? 8802);
 const ACCOUNT = "utestaaaa1";
+/** Somebody who comes from the main site (the step about getting straight in). */
+const COMER = "utestcome1";
 // Statements to import, all invented (SEC-12). One that leaves the order of the day and the month, and the way the money
 // went, to the person; one whose table two readings fit; a later one from the same bank; a card's PDF; and a bank's
 // file of everything, a chequing account and a card in one.
@@ -71,7 +74,7 @@ if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 
 execFileSync("node", ["scripts/build-app.mjs"], { stdio: "ignore" });
 // (agreeing first is asked for, as where the app is deployed: wrangler.jsonc)
-const server = await start(PORT, { GATE: "list", ALLOWED_ACCOUNTS: [ACCOUNT,...RESEARCH_ACCOUNTS].join(","), CONSENT: "required" }, undefined, true);
+const server = await start(PORT, { GATE: "list", ALLOWED_ACCOUNTS: [ACCOUNT, COMER, ...RESEARCH_ACCOUNTS].join(","), CONSENT: "required" }, undefined, true);
 const browser = await chromium.launch({
   ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: "chrome" }),
   headless: true,
@@ -3465,14 +3468,92 @@ try {
   await title(page, "Your spending, in bloom").waitFor();
   await page.getByText("You're signed out.").waitFor();
   assert.equal((await standing(page)).status, 401);
-  await page.reload();
-  await title(page, "Your spending, in bloom").waitFor();
+  // (signed out, it waits for a press: loaded again, and come to by its address)
+  const signIns = times("session");
+  for (const again of [() => page.reload(), () => page.goto(`${ORIGIN}/`)]) {
+    await again();
+    await title(page, "Your spending, in bloom").waitFor();
+    await page.waitForTimeout(600);
+    assert.equal(times("session"), signIns, "a sign-in was begun with nothing pressed");
+  }
 
   await page.getByRole("link", { name: "Sign in with your changle.ca account" }).click();
   await homeTitle(page).waitFor();
   await page.getByText("Synced", { exact: true }).waitFor();
-  await noSecrets(page);
-  await screen(page, "signed-in-again-en");
+
+  // ---- straight in (straight.ts, and the card's own code on the main site): signed in there, nobody has to press "sign in" here.
+  // (an account of its own: one signs in twelve times an hour at most, and the one above has come and gone often enough)
+  assert.equal((await peek(`${server.base}/test/who`, JSON.stringify({ id: COMER, master: true }))).status, 200);
+  const comers = await browser.newContext({ locale: "en-CA", timezoneId: "America/Vancouver", viewport: { width: 390, height: 844 }, ignoreHTTPSErrors: true });
+  try {
+    const on = await comers.newPage(), sent: string[] = [];
+    on.on("pageerror", (error) => errors.push(String(error)));
+    on.on("request", (request) => sent.push(`${request.method()} ${request.url()}`));
+    const trades = (): number => sent.filter((line) => line === `POST ${ORIGIN}/api/session`).length;
+    const waits = async (how: string, traded: number): Promise<void> => {
+      await title(on, "Your spending, in bloom").waitFor();
+      await on.waitForTimeout(600);
+      assert.deepEqual([trades(), (await standing(on)).status], [traded, 401], how);
+    };
+    const lands = async (how: string, traded: number): Promise<void> => {
+      await homeTitle(on).waitFor();
+      await on.getByText("Synced", { exact: true }).waitFor();
+      assert.deepEqual([trades(), new URL(on.url()).hash, (await standing(on)).status], [traded, "", 200], how);
+    };
+    const over = (): Promise<void> => comers.clearCookies({ name: "__Host-ml" });
+    // by its address: a press, as ever
+    await on.goto(`${ORIGIN}/`);
+    await waits("by its address", 0);
+    // by a link on the main site: on by itself, to what is asked of somebody new, and the page that led here is the one "back" goes to, with no door between
+    await on.goto(`${MAIN}/tools`);
+    await on.locator("#link").click();
+    await on.locator(".consent-all input").check();
+    await on.locator(".consent-go .btn").click();
+    await lands("by a link on the main site", 1);
+    await on.goBack();
+    await on.waitForURL(`${MAIN}/tools`);
+    // (one that started by itself a moment ago in this tab is not started again: it would go round and round where none holds)
+    await over();
+    await on.locator("#link").click();
+    await waits("by a link, a moment after", 1);
+    await on.evaluate("sessionStorage.clear()");
+    // (loaded again, the link that led here once says nothing any more)
+    await on.reload();
+    await waits("loaded again", 1);
+
+    // by its card there, with the card's own code: the nonce asked for from that page, the code got for it, and in, by way of no other page
+    const { outputFiles: [way] } = await build({ stdin: { contents: 'export { straightIn } from "../../site/src/tools/financeWay";', resolveDir: process.cwd(), loader: "ts" }, bundle: true, write: false, format: "iife", globalName: "card", define: { "import.meta.env.VITE_ROOMS_URL": '"https://rooms.changle.test"' } });
+    await comers.route("https://rooms.changle.test/api/handoff", async (route) => {
+      const open = { "Access-Control-Allow-Origin": MAIN, "Access-Control-Allow-Headers": "content-type,x-device" };
+      if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: open });
+      const { aud, nonce } = route.request().postDataJSON() as { aud: string; nonce: string };
+      await route.fulfill({ status: 200, headers: open, contentType: "application/json", body: (await peek(`${server.base}/test/mint`, JSON.stringify({ id: COMER, master: true, aud, nonce }))).text });
+    });
+    const press = async (): Promise<string> => {
+      await on.goto(`${MAIN}/tools`);
+      await on.evaluate(way!.text.replaceAll("https://money.changle.ca", ORIGIN));
+      return on.evaluate(`card.straightIn("${COMER}").then((to) => (setTimeout(() => location.assign(to)), to))`);
+    };
+    const pages = (): number => sent.filter((line) => line.startsWith(`GET ${MAIN}/tools/finance`) || line.startsWith(`GET ${ORIGIN}/enter`)).length;
+    const before = pages();
+    assert.match(await press(), /^https:\/\/money\.changle\.test\/#h=[A-Za-z0-9_-]{43}$/);
+    await lands("by its card on the main site", 2);
+    assert.equal(pages(), before, "another page was gone by on the way");
+    // (pressed again a little later: still signed in, so no new session is begun)
+    assert.equal(await press(), `${ORIGIN}/`);
+    await lands("by its card again", 2);
+    // (and where the card is told nothing, the front page goes on from there)
+    await over();
+    await on.goto(`${MAIN}/tools`);
+    await on.evaluate("localStorage.clear()");
+    await comers.route(`${ORIGIN}/knock`, (route) => route.abort());
+    assert.equal(await press(), `${ORIGIN}/`);
+    await lands("by its card, with no answer to it", 3);
+    console.log("straight in: by a link on changle.ca and by its card there; by its own address, loaded again or signed out, it waits for a press");
+  } finally {
+    await comers.close();
+    assert.equal((await peek(`${server.base}/test/who`, JSON.stringify({ id: ACCOUNT, master: true }))).status, 200);
+  }
 
   // C50：只让此页看到编造的回退，实际测试服务器不变。 Only this page sees the invented rollback; the test server stays intact.
   const recoveryVault = (await standing(page)).vault!;
