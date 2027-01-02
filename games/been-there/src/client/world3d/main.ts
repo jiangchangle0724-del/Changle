@@ -1001,8 +1001,12 @@ export function mountWorld(o: WorldOptions): WorldApi {
       const on = turn && at ? { deg: (Math.atan2(at.x, -at.z) * 180) / Math.PI, kind: turn.kind } : null;
       const feast = f.year && f.year.t > -YEAR_UP && f.year.t < f.year.show ? f.year.cities : null;
       islesBusy = isles.update({ ...NOWHERE, ...f.isles, on, up: feast }, f.owners ?? [], now, dt, camYaw, lampNow, !!still?.matches, stage === "live");
-      // (a landmark coming up blows a little sand about)
-      for (const id of isles.born.splice(0)) if (isles.place(id, spot)) sparks.dust(spot.x, spot.z, 34, sand);
+      // (a landmark coming up blows a little sand about, and throws up a handful in its owner's colour)
+      for (const { id, color } of isles.born.splice(0)) {
+        if (!isles.place(id, spot)) continue;
+        sparks.dust(spot.x, spot.z, 34, sand);
+        sparks.crown(spot.x, spot.z, new Color(color));
+      }
     }
     if (f.year) {
       const { key, t, cities, shells } = f.year;

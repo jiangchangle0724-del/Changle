@@ -15,10 +15,12 @@
 // Later turns go quicker (pace 0.85 from the 4th, 0.7 from the 11th; a second throw after doubles
 // goes at 0.85 at most), but never quicker than 230 ms a space: every space can be counted as it's
 // stepped on, and the camera that follows the token turns 40 degrees a second at most.
+// A computer team's throw (the roll's `q`) has quicker beats round the same walk, and in fast forward
+// (快进, ui/Hurry.tsx) it's all over in a moment.
 // (The numbers and the sums are in room/beats.ts: the server waits by them too.)
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { GameEvent } from "../../engine";
-import { BEAT, legOf, paceOf, timesFor, type Leg, type RideTimes } from "../../room/beats";
+import { BEAT, beatsOf, legOf, paceOf, timesFor, type Leg, type Quick, type RideTimes } from "../../room/beats";
 import type { FeedItem, RoomView } from "../../room/protocol";
 import { reducedMotion } from "../motion";
 import { prefs } from "../prefs";
@@ -54,6 +56,8 @@ export interface RidePlan {
   start: number;
   /** 1 for a team's first three turns, then 0.85, then 0.7. */
   pace: number;
+  /** A computer's throw: it goes by quicker, or (快进) in a moment. */
+  q?: Quick;
   t: RideTimes;
 }
 
@@ -62,7 +66,7 @@ export interface RidePlan {
 export const OLD_MOMENT = 1700;
 export const MAX_EXTRA = 4200;
 
-export { BEAT, paceOf, perSpace, timesFor, type Leg, type RideTimes } from "../../room/beats";
+export { BEAT, beatsOf, paceOf, perSpace, timesFor, type Leg, type Quick, type RideTimes } from "../../room/beats";
 export { stride } from "../stride";
 
 /** Feed items this close together came out of one thing done on the server (a throw and all it led to). */
@@ -180,6 +184,7 @@ export function planMove(v: RoomView, seats: number[] | null, now = serverNow())
     rolled,
     start,
     pace,
+    ...(rollItem.e.q ? { q: rollItem.e.q } : {}),
   };
 }
 
@@ -194,7 +199,7 @@ function throwAgain(feed: FeedItem[], i: number, seat: number): boolean {
   return false;
 }
 
-export const withTimes = (p: Omit<RidePlan, "t">): RidePlan => ({ ...p, t: timesFor(p.legs, p.jail, p.pace, p.rolled) });
+export const withTimes = (p: Omit<RidePlan, "t">): RidePlan => ({ ...p, t: timesFor(p.legs, p.jail, p.pace, p.rolled, p.q) });
 
 /** This phone's latest throw, for its first-person ride. */
 export const planRide = (v: RoomView, now = serverNow()) => planMove(v, v.you.seats, now);
@@ -271,7 +276,7 @@ export function rideUrgent(v: RoomView, plan: RidePlan | null = null): boolean {
 export function moveInPlay(v: RoomView, now = serverNow()): { key: number; seat: number; dice: number; land: number; ready: number } | null {
   const raw = planMove(v, null, now);
   if (!raw) return null;
-  const t = timesFor(raw.legs, raw.jail, raw.pace, raw.rolled);
+  const t = timesFor(raw.legs, raw.jail, raw.pace, raw.rolled, raw.q);
   const ready = raw.start + t.ready;
   return now < ready ? { key: raw.key, seat: raw.seat, dice: raw.start + t.dice, land: raw.start + t.land, ready } : null;
 }
@@ -280,7 +285,7 @@ export function moveInPlay(v: RoomView, now = serverNow()): { key: number; seat:
  * is drawn before it goes on), or 0 if the move drew none. */
 export function cardDrawnAt(p: RidePlan): number {
   const k = p.legs.findIndex((l) => l.by === "card");
-  if (k > 0) return p.start + p.t.legs[k].at - BEAT.pause;
+  if (k > 0) return p.start + p.t.legs[k].at - beatsOf(p.q).pause;
   return p.card ? p.start + p.t.land : 0;
 }
 
@@ -319,5 +324,5 @@ export function walkOf(v: RoomView, seat: number, now = serverNow()): { start: n
   if (!raw) return null;
   const p = withTimes(raw);
   const leg = p.t.legs[0];
-  return { start: p.start + p.t.walk, per: leg.per || BEAT.cardStep, land: p.start + p.t.land, to: p.legs[p.legs.length - 1].to };
+  return { start: p.start + p.t.walk, per: leg.per || beatsOf(p.q).cardStep, land: p.start + p.t.land, to: p.legs[p.legs.length - 1].to };
 }
