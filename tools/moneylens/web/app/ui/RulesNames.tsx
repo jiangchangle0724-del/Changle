@@ -13,6 +13,7 @@ import type { Store, Synced } from "../../../src/vault/sync";
 import { getLang, t, type Key } from "../i18n";
 import { CategoryPick } from "./CategoryPick";
 import { IconBin } from "./aside";
+import { LicenceLink } from "./MonthCard";
 import { Note, Shell, SyncLine, useLang, type Sync } from "./common";
 import { Chevron, Swatch } from "./glyphs";
 import { isDemo, openRoom, roomRemote, type Room } from "./room";
@@ -147,7 +148,7 @@ export function RulesNames({ vault, back, locked, gone, signedOut }: { vault: Op
     {!isDemo() && <section class="panel" aria-labelledby="places-heading">
       <h2 class="sub" id="places-heading">{t("placesHeading")}</h2>
       <p class="hint">{t("placesNote")}</p>
-      <a class="more-link" href="/licences.txt" target="_blank" rel="noopener">{t("placesFrom")}</a>
+      <LicenceLink class="more-link">{t("placesFrom")}</LicenceLink>
     </section>}
     {undo && <Snack key={undo.message + undo.name} said={t(undo.message, { name: undo.name })} close={() => setUndo(null)}>
       <button type="button" onClick={() => apply(undo.run(), null)}>{t("ledgerUndo")}</button>

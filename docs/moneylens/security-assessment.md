@@ -2107,6 +2107,9 @@ The line is the page's word: whoever has the vault open could make a file withou
 buttons and say nothing, so the record shows the exports made through the app, not every copy
 there is; and a notice that does not reach the server (no connection, the page closed first, too
 many requests) is lost, for nothing tries it again.
+(Since 2 January 2027: an iPhone's app on the home screen has no downloads, so there the file goes by the phone's own sheet,
+`giveFile` in `web/app/ui/aside.tsx`, to wherever the person sends it. Put away again, no file was given: nothing is noted in
+the vault or told then.)
 
 **Limits.** The year report (card C31) exports the year's table; the overview's month is not exported
 on its own ("reports" in PRIV-6).
@@ -2877,6 +2880,11 @@ that never stop erasure, daily write accounting, and retained security history.
   opinion, was fixed in #727); a passphrase held as a string by the page cannot be.
 - **The device.** Malware, an extension with access to the page, or someone at the unlocked screen
   is outside what the vault defends.
+- **A browser's own translator.** Chrome, Edge and others offer to translate a page that is not in
+  the language of the browser, some without asking once they were told to, and send the page's words
+  to their maker for it: here shops, amounts and balances. The page asks not to be translated
+  (`translate="no"` and the tag Chrome goes by, since 2 January 2027; it has both languages itself).
+  A browser that does not heed that is outside what the page can do.
 - **Passkeys.** A passkey's answer is only as steady as the system that gives it. A few pairs of
   systems have given another answer through a phone used by scanning a code than on the phone
   itself (Safari before iOS 18.4), and some give none that way. Such a passkey opens nothing, and a

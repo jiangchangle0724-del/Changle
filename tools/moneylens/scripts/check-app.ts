@@ -576,7 +576,7 @@ try {
   await standalone(phone);
   watch(phone);
   await phone.goto(`${ORIGIN}/`);
-  await phone.getByText("在 Safari 里登录后再打开").waitFor();
+  await phone.getByText("在 Safari 里登录过，这里也要再登录一次。").waitFor();
   assert.equal(await phone.locator(".bar a[href='https://changle.ca/tools']").count(), 0);
   await phone.getByRole("link", { name: "用 changle.ca 账号登录" }).click();
   await homeTitle(phone).waitFor().catch(async (error: unknown) => { console.error("second device:", await phone.locator("main").innerText()); throw error; });
@@ -671,7 +671,7 @@ try {
   assert.equal((await standing(phone)).status, 401);
   const entries = times("session");
   await phone.reload();
-  await phone.getByText("在 Safari 里登录后再打开").waitFor();
+  await phone.getByText("在 Safari 里登录过，这里也要再登录一次。").waitFor();
   await foreground();
   await phone.getByRole("link", { name: "用 changle.ca 账号登录" }).waitFor();
   assert.equal(times("session"), entries, "a missing standalone session never redirects on its own");
@@ -1021,6 +1021,22 @@ try {
   assert.equal(await page.evaluate(async (secret) => (await fetch("/inbox", { method: "POST", credentials: "omit", headers: { "Content-Type": "application/pdf", Authorization: `Bearer ${secret}` }, body: "%PDF-1.4 invented" })).status, inboxSecret), 401);
   await page.getByRole("button", { name: "首页", exact: true }).click();
   console.log("IMP-10: the inbox turned on, a Shortcut-style PDF waiting sealed, opened into the preview, deleted, two taken together, turned off");
+  // Back after months away, the home shows the last months it knows of. A line written down today brings it up to now, with more
+  // of them than before; taken out again elsewhere, there are as many as there were, and the flowers, which are kept as they
+  // were last drawn, are theirs (until 2 January 2027 the home came back without any).
+  await page.locator(".months button").first().waitFor();
+  const knew = await page.locator(".months button").count();
+  await enterLine(page, { amount: "4.10", what: "INVENTED KIOSK" });
+  await until(page, `document.querySelectorAll(".months button").length > ${knew}`, "the home is up to now");
+  await place(page, "流水");
+  await page.locator("#ledger-search").fill("INVENTED KIOSK");
+  await page.locator(".line").filter({ hasText: "$4.10" }).locator(".line-head").click();
+  await page.getByRole("button", { name: "移除这一笔", exact: true }).click();
+  await page.locator(".line").filter({ hasText: "$4.10" }).waitFor({ state: "detached" });
+  await page.getByRole("button", { name: "首页", exact: true }).click();
+  await homeTitle(page).waitFor();
+  await until(page, `document.querySelectorAll(".months button").length === ${knew} && !!document.querySelector(".bloom-stage canvas")`, "and as it was before");
+  assert.deepEqual(errors.filter((line) => line.startsWith("TypeError")), [], "and its flowers with it");
   // A write that comes back 423: the vault was locked on the server meanwhile (here, told so from the page). What was
   // saved stays on this device and is said not to be on the server yet; opened again, the vault sends it.
   await page.getByRole("button", { name: "导入账单" }).click();
@@ -2284,6 +2300,28 @@ try {
   assert.deepEqual(exportedSettings.accounts.map((a: { name: string }) => a.name).sort(), ["Maple 支票", "Maple 信用卡", "Cedar 支票", "Cedar 信用卡"].sort());
   assert.ok(exportedSettings.categories.some((c: { id: string }) => c.id === "fees"));
   assert.deepEqual(exportedSettings.rules, []); assert.deepEqual(exportedSettings.aliases, []);
+  // (an iPhone's app on the home screen has no downloads, and would leave the page for one: the phone's own sheet takes the
+  // file, over the page. Put away again nothing was given, and nothing is noted or told)
+  const sheet = (puts: boolean): Promise<void> => page.evaluate(`(() => {
+    window.given = [];
+    for (const [name, value] of Object.entries({ standalone: true, canShare: () => true,
+      share: async ({ files: [file] }) => { window.given.push(file.name); if (${puts}) throw new DOMException("put away", "AbortError"); } })) Object.defineProperty(navigator, name, { configurable: true, value });
+  })()`);
+  let fetched = 0;
+  const counted = (): void => void fetched++;
+  page.on("download", counted);
+  await sheet(true);
+  await page.getByRole("button", { name: "导出交易（CSV）", exact: true }).click();
+  await until(page, "window.given.length === 1", "the phone's sheet takes the file");
+  await new Promise((done) => setTimeout(done, 300));
+  await toldOfExports(toldBeforePrivacy, 2, "a file that was put away again");
+  await sheet(false);
+  await page.getByRole("button", { name: "导出交易（CSV）", exact: true }).click();
+  await toldOfExports(toldBeforePrivacy, 3, "the phone's sheet");
+  assert.match(await page.evaluate<string>("window.given.join()"), /^moneylens-transactions-\d{4}-\d{2}-\d{2}\.csv$/);
+  assert.equal(fetched, 0, "and no download beside it");
+  page.off("download", counted);
+  await page.evaluate("for (const name of ['standalone', 'canShare', 'share']) delete navigator[name]");
   // each export is a record of the vault now (C26): it is sent with the rest, and the files are still made as before
   for (let tries = 0; times("sync/push") === settledPushes; tries++) {
     assert.ok(tries < 200, "never: the records of the exports were sent");
@@ -3576,6 +3614,17 @@ try {
     await finger("touchEnd");
     await until(home, 'window.pulled.some((said) => said.startsWith("done") && said.includes("已同步"))', "what the finger lay on is gone, and it syncs");
     await until(home, 'document.querySelector(".pull-sync").dataset.phase === "idle"', "and settles back");
+    // (the licences are a page of nothing but words. In a window of its own, as in a browser, it has no way out here: it comes in a sheet)
+    await home.getByRole("button", { name: "更多", exact: true }).click();
+    await home.locator(".foot a").click();
+    const words = home.locator("dialog[open] .words");
+    await words.filter({ hasText: /^心里有数 · MoneyLens/ }).waitFor();
+    assert.equal(living.pages().length, 1, "the licences opened a window of their own");
+    await screen(home, "licences-sheet-zh");
+    await home.getByRole("button", { name: "关掉", exact: true }).click();
+    await words.waitFor({ state: "detached" });
+    await home.goBack();
+    await home.locator(".spend-bar").first().waitFor();
     assert.deepEqual(requests, [], "sync stays in the demo room");
     // Freeze real meter growth mid-fill. Turning on Reduce Motion must expose
     // the final bar on the first frame, even if that animation never finishes.
@@ -5016,6 +5065,35 @@ try {
     await on.keyboard.press("Escape");
     await on.locator(".currency-pick").getByRole("button", { name: "CNY", exact: true }).waitFor();
     assert.equal(await came() - before, 0, "apart, each currency has its own month");
+    // (the way to write one down is there for the next, also while what was written last is still said; and a phone takes a canvas's
+    // memory back from a page it has put away, and gives it again: the flowers are made anew then, and are what they have become
+    // since the home came up, here a month of yuan that had only meals in it, and has groceries now)
+    await on.locator(".currency-pick").getByRole("button", { name: "CNY", exact: true }).click();
+    await on.locator(".snack").getByText("记好了：编造的火锅店 ¥50.00", { exact: true }).waitFor();
+    await enterLine(on, { amount: "300", what: "编造的菜场", under: "groceries", cash: "CNY" });
+    await on.locator(".snack").getByText("记好了：编造的菜场 ¥300.00", { exact: true }).waitFor();
+    const atRest = '!document.querySelector(".bloom-stage canvas").hasAttribute("data-moving")', drawn = `(() => {
+      const it = document.querySelector(".bloom-stage canvas"), small = document.createElement("canvas"), pen = small.getContext("2d");
+      small.width = small.height = 40;
+      it.dispatchEvent(new Event("redraw"));
+      pen.drawImage(it, 0, 0, 40, 40);
+      return Array.from(pen.getImageData(0, 0, 40, 40).data);
+    })()`;
+    await new Promise((done) => setTimeout(done, 600));
+    await until(on, atRest, "the flower has its new petals, and is at rest");
+    const flower = await on.evaluate(drawn) as number[];
+    await on.evaluate(`new Promise((done) => {
+      const it = document.querySelector(".bloom-stage canvas"), memory = it.getContext("webgl2").getExtension("WEBGL_lose_context");
+      it.addEventListener("webglcontextlost", () => setTimeout(() => memory.restoreContext(), 100), { once: true });
+      it.addEventListener("webglcontextrestored", () => setTimeout(done, 1600), { once: true });
+      memory.loseContext();
+    })`);
+    await until(on, atRest, "made anew, and at rest");
+    const anew = await on.evaluate(drawn) as number[], other = Array.from({ length: 1600 }, (_, i) => [0, 1, 2, 3].reduce((sum, k) => sum + Math.abs(anew[4 * i + k]! - flower[4 * i + k]!), 0)).filter((by) => by > 90).length;
+    // (the others it can be made of differ in some 850 of them; where it has turned to, in some 50)
+    assert.ok(other < 200, `made anew it is the same flower (${other} of its 1600 points are not)`);
+    await on.locator(".snack").getByRole("button", { name: "撤销", exact: true }).click();
+    await on.locator(".currency-pick").getByRole("button", { name: "CAD", exact: true }).click();
     await on.getByRole("button", { name: "说明 · 汇率", exact: true }).click();
     await money.getByLabel("换算后合在一起算").check();
     await on.keyboard.press("Escape");

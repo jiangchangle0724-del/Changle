@@ -71,7 +71,7 @@ export const FIRST = {
   outSafe: { zh: "账单在你自己的设备上读", en: "Statements are read on your own device" },
   outSafeWhy: { zh: "存下来的账是加密的。钥匙由服务器另外保管，只在你登录以后用来打开你的账。我们不看你的账。", en: "What is stored is encrypted. The key is kept by the server, apart from the records, and is used only to open them once you have signed in. We don't look at your records." },
   signIn: { zh: "用 changle.ca 账号登录", en: "Sign in with your changle.ca account" },
-  signInSafari: { zh: "在 Safari 里登录后再打开", en: "Sign in in Safari, then open the app again" },
+  signInSafari: { zh: "在 Safari 里登录过，这里也要再登录一次。", en: "Even if you signed in in Safari, this app needs its own sign-in." },
   outBeta: { zh: "还在内测，只有受邀的账号进得来。", en: "In a closed test: invited accounts only." },
   outNotAdmitted: { zh: "这个账号还没有受邀，暂时进不来。", en: "This account hasn't been invited yet." },
   outClosed: { zh: "心里有数还没有开放。", en: "MoneyLens is not open yet." },
