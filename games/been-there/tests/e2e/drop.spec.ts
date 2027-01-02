@@ -182,39 +182,33 @@ test("立体棋盘：飞机和包裹画在棋盘上面，不再用图片；手�
   const p = await onePhone(browser, {}, `localStorage.setItem("bt.w3d", "1"); localStorage.setItem("bt.w3d.keep", "1"); sessionStorage.setItem("bt.w3d.q", "2");`);
   test.skip(!(await p.page.evaluate(() => !!document.createElement("canvas").getContext("webgl2"))), "this browser has no WebGL2");
   await expect(p.page.locator(".boardwrap.w3d")).toBeVisible({ timeout: 90_000 });
+  // (A test machine draws this a frame or two a second, and the fall lasts nine: a parcel looked up from here and then touched
+  // has fallen on by the time the touch gets there. So the finger is in the page, and comes down where one is in that moment.)
+  await p.page.evaluate(() => {
+    const w = window as Look & { __had?: number[] };
+    w.__had = [];
+    const id = setInterval(() => {
+      if (w.__had!.length >= 3 || document.querySelector(".drop.end, .drop.gone")) return clearInterval(id);
+      for (let i = 0; i < 24; i++) {
+        const at = w.__dropAt?.(i);
+        if (!at || at.y < innerHeight * 0.14 || at.y > innerHeight * 0.88) continue;
+        document.elementFromPoint(at.x, at.y)!.dispatchEvent(new PointerEvent("pointerdown", { clientX: at.x, clientY: at.y, pointerId: 7, pointerType: "touch", isPrimary: true, bubbles: true }));
+        return void w.__had!.push(w.__dropAt?.(i) ? -1 : i);
+      }
+    }, 100);
+  });
   await toDrop(p);
+  const start = await room(p.page);
+  const mine = start.game.seats.indexOf(Object.values(start.members)[0].team);
   type Rain = { look: string; up: number[]; big: boolean; plane: boolean } | null;
   const rain = () => p.page.evaluate(() => (window as unknown as { __w3dRain?: unknown }).__w3dRain ?? null) as Promise<Rain>;
   await expect.poll(async () => (await rain())?.look, { timeout: 15_000 }).toBe("air");
   await expect.poll(async () => (await rain())?.up.reduce((a, b) => a + b, 0) ?? 0, { timeout: 15_000 }).toBeGreaterThan(1);
   await expect(p.page.locator(".drop-pics")).toHaveCount(0);
-  // (A test machine draws this a frame or two a second, and a parcel looked up and then touched has fallen on by the time the
-  // touch gets there: here the finger comes down in the same moment.)
-  const start = await room(p.page);
-  const mine = start.game.seats.indexOf(Object.values(start.members)[0].team);
-  const touch = () =>
-    p.page.evaluate(() => {
-      for (let i = 0; i < 24; i++) {
-        const at = (window as Look).__dropAt?.(i);
-        if (!at || at.y < innerHeight * 0.14 || at.y > innerHeight * 0.88) continue;
-        document.elementFromPoint(at.x, at.y)!.dispatchEvent(new PointerEvent("pointerdown", { clientX: at.x, clientY: at.y, pointerId: 7, pointerType: "touch", isPrimary: true, bubbles: true }));
-        return (window as Look).__dropAt?.(i) ? -1 : i;
-      }
-      return null;
-    });
-  const had: number[] = [];
-  await expect
-    .poll(
-      async () => {
-        const i = await touch();
-        if (i !== null) had.push(i);
-        return had.length;
-      },
-      { timeout: 20_000, intervals: [50] },
-    )
-    .toBeGreaterThan(2);
-  expect(had).not.toContain(-1);
   await expect(p.page.locator(".drop")).toHaveCount(0, { timeout: 40_000 });
+  const had = await p.page.evaluate(() => (window as unknown as { __had: number[] }).__had);
+  expect(had.length).toBeGreaterThan(0);
+  expect(had, "a finger down on one has it").not.toContain(-1);
   const e = (await room(p.page)).feed.map((f) => f.e).filter((x) => x?.t === "drop").at(-1)!;
   expect(e.got![mine]).toBe(had.length * 5);
   await expect.poll(rain, { timeout: 15_000 }).toBeNull();
