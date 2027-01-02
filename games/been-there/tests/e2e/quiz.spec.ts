@@ -290,8 +290,8 @@ async function longQuestions(p: Phone) {
 }
 
 test("抢答在小手机、横着拿的手机、英文 iPhone SE（最长的题）和 1366x768 大屏上也整个看得见", async ({ browser, request, contextOptions }) => {
-  test.setTimeout(240_000);
-  const code = await createRoom(request, { test: { speed: 0.6, triviaEvery: 0 } });
+  test.setTimeout(330_000);
+  const code = await createRoom(request, { bags: false, drops: false, test: { speed: 0.6, triviaEvery: 0 } });
   const tvCtx = await browser.newContext({ ...contextOptions, viewport: { width: 1366, height: 768 }, isMobile: false, hasTouch: false, deviceScaleFactor: 1, locale: "zh-CN" });
   track(tvCtx);
   const tv: Phone = { name: "大屏", ctx: tvCtx, page: await tvCtx.newPage(), errors: [], log: [], taps: 0 };
@@ -353,7 +353,7 @@ test("抢答在小手机、横着拿的手机、英文 iPhone SE（最长的题�
    */
   const ending = new Map<string, number>();
   const HOLD = 8_000;
-  const until = Date.now() + 200_000;
+  const until = Date.now() + 280_000;
   while (Date.now() < until && (shot.size < phones.length || !tvChecked || !revealShot)) {
     for (const p of phones) {
       await noDeadAnswers(p);
@@ -451,11 +451,13 @@ test("回合计时：一队 60 秒不动，所有人看到 15 秒倒计时，然
   await expect(other.page.locator(".banner.idle-warn"), "the other phone sees the countdown").toBeVisible({ timeout: 25_000 });
   await expect(idler.page.locator(".idle-warn").first(), "and so does the team that hasn't moved").toBeVisible();
   await expect(tv.page.locator(".boardcenter .idle-warn"), "and the big screen").toBeVisible();
+  // The computer throws for them, and the log says so. (It does again 15 s later if they still don't move. A phone shows only the
+  // last line, for as long as the token walks: looked for from here on, since three pictures can take longer than that.)
+  const told = expect(other.page.locator(".feed li").filter({ hasText: "电脑替他们走了这一步" }).first()).toBeVisible({ timeout: 30_000 });
   await tv.page.screenshot({ path: "test-results/turnclock-tv.png" });
   await idler.page.screenshot({ path: "test-results/turnclock-idler.png" });
   await other.page.screenshot({ path: "test-results/turnclock-other.png" });
-  // The computer throws for them, and the log says so. (It does again 15 s later if they still don't move.)
-  await expect(other.page.locator(".feed li").filter({ hasText: "电脑替他们走了这一步" }).first()).toBeVisible({ timeout: 10_000 });
+  await told;
   // The team isn't handed to the computer: its next move is its own to make.
   await expect(idler.page.locator(".banner.warn").filter({ hasText: "托管" })).toHaveCount(0);
   for (const p of [a, b, tv]) expect(p.errors, `${p.name}: page errors`).toEqual([]);

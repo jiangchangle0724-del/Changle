@@ -72,7 +72,7 @@ test("开局前选玩多久：点「15 分钟」，目标跟着变成看时间�
   const p = await newPlayer(browser, { dice: [1, 2], speed: 0.4 });
   const pick = (name: RegExp) => p.page.locator(".lobby-length").getByRole("radio", { name });
   await expect(pick(/^约 40 分钟/)).toBeChecked();
-  await expect(p.page.locator(".lobby-goal")).toContainText("先攒到 $3,500 就赢");
+  await expect(p.page.locator(".lobby-goal")).toContainText("先攒到 $4,500 就赢");
   await expect(pick(/^1 小时/)).toBeVisible();
   await pick(/^15 分钟/).click();
   await expect(pick(/^15 分钟/)).toBeChecked();
@@ -112,7 +112,7 @@ test("第一次玩：大厅一屏放得下，点一下就开局；每件事第�
   await p.page.locator('.decide[data-kind="buy"] .btn.primary').click();
   // While the others play: how it's won, by the money.
   await expect.poll(async () => ((await p.page.locator(".tip.at-wallet").count()) ? "said" : void (await tap(p, { skip: ["buy"] }))), { timeout: 30_000 }).toBe("said");
-  await expect(p.page.locator(".tip.at-wallet")).toContainText("先到 $3,500 就赢");
+  await expect(p.page.locator(".tip.at-wallet")).toContainText("先到 $4,500 就赢");
   // Said once: not on the next throw.
   await expect.poll(async () => ((await kind(p.page)) === "roll" ? "roll" : void (await tap(p, { skip: ["roll"] }))), { timeout: 40_000 }).toBe("roll");
   await expect(p.page.locator(".banner.me")).toHaveText("轮到你了");

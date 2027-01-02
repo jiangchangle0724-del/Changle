@@ -25,13 +25,14 @@ concurrency:
 jobs:
   # Each job starts its own local Worker, so the tool's daily caps (300 pictures, 300 orders) are
   # counted for its tests alone. Chrome's engine in one job; WebKit's tests take longer and are in
-  # two halves, side by side (together they ran out of the half hour on 2026-12-22). Three quarters
-  # of an hour, because fetching WebKit and what it needs has taken 13 minutes of it on a slow day.
+  # two halves, side by side (together they ran out of the half hour on 2026-12-22). An hour: on a
+  # slow machine the first half was cut off at three quarters, fifteen tests from its end (2027-01-02),
+  # and fetching WebKit and what it needs has taken 13 minutes on a slow day.
   test:
     if: ${{ !github.event.repository.private }}
     name: test (${{ matrix.name }})
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:

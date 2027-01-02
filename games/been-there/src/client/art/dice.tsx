@@ -4,6 +4,9 @@
 // as one does on a table seen from a chair: the roll on its top face, two of its sides showing, its
 // shadow under it on the table (the shadow stays on the table while the die is in the air).
 
+import type { DiceId } from "../../room/protocol";
+import { DICE_LOOKS } from "../diceLooks";
+
 /** Pips on a 3×3 grid, numbered 1-9 row by row. */
 const PIPS: Record<number, number[]> = {
   1: [5],
@@ -64,10 +67,13 @@ function Die({ n, seed, i }: { n: number; seed: number; i: number }) {
   );
 }
 
-/** One or two dice (jet lag rolls one), tumbling in on mount. `seed` keys the tumble to the roll. */
-export function Dice({ dice, seed, size = 64 }: { dice: number[]; seed: number; size?: number }) {
+/** One or two dice (jet lag rolls one), tumbling in on mount. `seed` keys the tumble to the roll; `look`: the pair
+ * (diceLooks.ts; none, or ivory: the page's own colours); `still`: lying there, not thrown. */
+export function Dice({ dice, seed, size = 64, look, still }: { dice: number[]; seed: number; size?: number; look?: DiceId; still?: boolean }) {
+  const c = look && look !== "ivory" ? DICE_LOOKS[look] : null;
+  const wears = c ? { "--die-face": c.face, "--die-edge": c.edge, "--die-pip": c.pip, "--die-red": c.red, "--die-mark": (c.mark?.kind === "flecks" ? c.mark.color.split(",")[0] : c.mark?.color) ?? "transparent" } : {};
   return (
-    <span class="dice3d" style={{ "--s": `${size}px` }} role="img" aria-label={dice.join(" + ")}>
+    <span class={`dice3d${still ? " still" : ""}${c?.metal ? " shiny" : ""}`} data-mark={c?.mark?.kind} style={{ "--s": `${size}px`, ...wears }} role="img" aria-label={dice.join(" + ")}>
       {dice.map((n, i) => (
         <Die key={i} n={n} seed={seed} i={i} />
       ))}

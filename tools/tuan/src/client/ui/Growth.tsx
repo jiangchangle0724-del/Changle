@@ -243,6 +243,7 @@ function Activity({ range, ongoing, counts, searches }: { range: string; ongoing
         </ol>
         <p>{t("growthDirect")} · <strong>{t("growthDevices", { n: counts.directAdds ?? 0 })}</strong></p>
         <p class="hint">{t("growthDirectHint")}</p>
+        {counts.extra !== null && <p>{t("growthExtra")} · <strong>{counts.extra.seen ? t("growthExtraN", { n: counts.extra.seen, m: counts.extra.added }) : 0}</strong></p>}
       </section>
       <section class="panel">
         <h2 class="panel-title">{t("growthSources")}</h2>

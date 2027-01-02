@@ -57,9 +57,9 @@ export async function sendLink(url: string) {
 /** The table on the one-phone game's start page (or of the game being played), for a room of friends: the same
  * rules, the same computer teams, and as many teams in all, its other people among them. */
 function setupOf(v: RoomView): Setup {
-  const { mode, party, news, trivia, cash, auctions, hideCash, world } = v.settings;
+  const { mode, party, news, trivia, cash, auctions, hideCash, world, pot, bags, drops } = v.settings;
   return {
-    rules: { mode, party, news, trivia, cash, auctions, hideCash, world },
+    rules: { mode, party, news, trivia, cash, auctions, hideCash, world, pot, bags, drops },
     seats: v.teams.length,
     computers: v.teams.flatMap((x) => (x.bot ? [{ style: x.bot, color: x.color }] : [])),
   };

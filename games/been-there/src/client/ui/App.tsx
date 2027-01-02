@@ -8,6 +8,7 @@ import type { RoomView } from "../../room/protocol";
 import { setElsewhere } from "../sound";
 import { toast, useApp } from "../store";
 import { TABLE_LEAVE, followTable, followsTable } from "../table";
+import { usePassport } from "./Album";
 import { Bgm } from "./Bgm";
 import { Btn } from "./common";
 import { Game } from "./Game";
@@ -44,6 +45,7 @@ export function App({ home, demo }: { home: () => void; demo?: boolean }) {
   const st = useApp();
   const v = st.view;
   useQuiet(v);
+  usePassport(v);
   const screen = v ? `${v.you.role}:${v.phase}` : "";
   useEffect(() => window.scrollTo(0, 0), [screen]);
   // The page's first picture gives way to the first screen (or to what's wrong, or, after a while, to

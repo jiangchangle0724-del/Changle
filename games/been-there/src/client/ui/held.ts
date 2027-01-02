@@ -28,6 +28,18 @@ export function useHeld<T>(value: T, until: number): T {
   return s.shown;
 }
 
+/** What something showed while it was up, for the `ms` it takes to leave: the card with a question just answered goes as it
+ * was, and never shows the next one (known already, the dice still in the air) on its way out. */
+export function useLeaving<T>(now: T, up: boolean, ms: number): T {
+  const st = useRef({ last: now, until: 0, up });
+  const s = st.current;
+  if (up) s.last = now;
+  else if (s.up) s.until = serverNow() + ms;
+  s.up = up;
+  useRerenderAt(s.until);
+  return up || serverNow() >= s.until ? now : s.last;
+}
+
 /** Re-render at a server time (when a ride's decision window is due back, or its token lands). One
  * that has passed by the time the page gets round to it (a render a few ms before it) re-renders now:
  * otherwise what waited for it would wait for whatever changes next. */

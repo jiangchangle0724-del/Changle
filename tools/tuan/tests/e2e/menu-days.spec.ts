@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { weekdayOf } from "../../src/engine/slots.ts";
 import { SESSION } from "../accounts.ts";
-import { DAY, fits, offerOf, order, phone, putAway, shopOf, still, typeWho, unfold } from "./help.ts";
+import { DAY, fits, offerOf, order, passExtra, phone, putAway, shopOf, still, typeWho, unfold } from "./help.ts";
 
 test.afterEach(putAway);
 
@@ -194,6 +194,7 @@ test("a shop writes how many it makes a day, once; buyers see which days are ful
   // (three is all there is for a day)
   await expect(page.locator(".detail-buy .step-more")).toBeDisabled();
   await page.getByRole("button", { name: "去结算" }).click();
+  await passExtra(page);
   const when = page.locator("section[aria-labelledby='slot-title']");
   await expect(when).toContainText(new RegExp(`${called(second.day)} ?订满了`));
   await expect(when).toContainText("只剩 2 个");
@@ -250,6 +251,7 @@ test("a shop whose buyers pick only the day: set once, a day tapped is all there
   await expect(page.locator(".slip-when")).toHaveText(/^\d\d:\d\d–18:00 可取$/);
   await tile(page, PORK).locator("button.add").click();
   await page.locator(".dock").getByRole("link", { name: "去结算" }).click();
+  await passExtra(page);
   const when = page.locator("section[aria-labelledby='slot-title']");
   await expect(when.getByRole("heading")).toContainText("选哪天取");
   await expect(page.locator(".slot-times")).toHaveCount(0);
@@ -275,6 +277,7 @@ test("a shop whose buyers pick only the day: set once, a day tapped is all there
   await next.goto(`/tuan/s/${slug}`);
   await tile(next, PORK).locator("button.add").click();
   await next.locator(".dock").getByRole("link", { name: "去结算" }).click();
+  await passExtra(next);
   await expect(next.locator(".slot-day").last()).toBeDisabled();
   await expect(next.locator(".slot-day").last()).toContainText("已满");
 });
@@ -285,6 +288,7 @@ test("今天已经开始了：先写的是每天的时间，选了今天，两�
   await page.goto(`/tuan/s/${slug}`);
   await tile(page, PORK).locator("button.add").click();
   await page.locator(".dock").getByRole("link", { name: "去结算" }).click();
+  await passExtra(page);
   const when = page.locator(".checkout-part", { has: page.locator(".slot-days") });
   await expect(when).toContainText("00:00–23:45 之间来都行");
   const today = page.locator(".slot-day", { hasText: "今天" });

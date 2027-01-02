@@ -153,6 +153,13 @@ export const prefs = {
   set shakeSaid(v: number) {
     set("bt.shake.said", String(v));
   },
+  /** How many throws have said that the button can be held (ui/Decision.tsx HoldHint); once it has been, all of them. */
+  get holdSaid(): number {
+    return Number(get("bt.hold.said")) || 0;
+  },
+  set holdSaid(v: number) {
+    set("bt.hold.said", String(v));
+  },
   /** What this phone has told its player already, and how often (ui/tips.ts). */
   get told(): string {
     return get("bt.told") ?? "";

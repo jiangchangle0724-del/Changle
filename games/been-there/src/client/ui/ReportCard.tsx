@@ -18,6 +18,8 @@ export function awardText(a: Award): string {
   switch (a.kind) {
     case "landlord":
       return t("awardText_landlord", { amount: money(a.value) });
+    case "catcher":
+      return t("awardText_catcher", { amount: money(a.value) });
     case "dearest":
       return t("awardText_dearest", { amount: money(a.value), space: spaceName(a.at ?? 0) });
     case "hotDice":

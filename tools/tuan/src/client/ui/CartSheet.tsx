@@ -2,9 +2,8 @@
 // the goods that fill it (凑单), or, where nothing's short, what goes with it (再加点什么, T242); friends to fill it with (一起点);
 // all of it out. A script of its own, fetched once there's something in the cart.
 import type { ComponentChildren } from "preact";
-import { goesWith } from "../../engine/also";
-import { fillGoal, fillOrder, type Coupon, type SpendDeal } from "../../engine/deals";
-import { lineAmount } from "../../engine/money";
+import { worthAdding } from "../../engine/also";
+import { fillGoal, type Coupon, type SpendDeal } from "../../engine/deals";
 import { fullName, type Item } from "../../engine/types";
 import { claimedCoupons, photoUrl } from "../api";
 import { t } from "../i18n";
@@ -44,7 +43,7 @@ export function CartSheet<T extends InCart>({ offerId, lines, left, estimate, de
   const first = (item: T) => Math.max(item.least, item.step);
   const held = new Set(lines.map(({ item }) => item.id));
   const more = shut ? [] : shelf.filter((item) => !held.has(item.id) && item.price > 0 && mostOf(item) >= first(item));
-  const goods = goal ? fillOrder(more.map((item) => ({ item, adds: lineAmount(item.price, first(item)) })), goal.need, MORE_MAX) : goesWith(lines.map(({ item }) => item), more, MORE_MAX);
+  const goods = worthAdding(lines.map(({ item }) => item), more, goal?.need ?? null, MORE_MAX);
   return (
     <Sheet title={t("cart")} onClose={onClose} footer={lines.length > 0 && footer}>
       {lines.length === 0 ? (

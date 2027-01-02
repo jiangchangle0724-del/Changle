@@ -173,7 +173,7 @@ async function answer(req: Request, env: Env, ctx: ExecutionContext, parts: stri
       Opening & {
         setup?: unknown;
         game?: unknown;
-        test?: { speed?: number; testRounds?: number; dice?: unknown; inOrder?: unknown; triviaEvery?: unknown; worldEvery?: unknown; worldOrder?: unknown };
+        test?: { speed?: number; testRounds?: number; dice?: unknown; inOrder?: unknown; triviaEvery?: unknown; worldEvery?: unknown; worldOrder?: unknown; dropEvery?: unknown; dropLook?: unknown };
       };
     const settings: Partial<Settings> = {};
     if (body.mode === "target" || body.mode === 15 || body.mode === 60) settings.mode = body.mode;
@@ -184,6 +184,8 @@ async function answer(req: Request, env: Env, ctx: ExecutionContext, parts: stri
       if (body.test.inOrder === true) settings.inOrder = true;
       if (typeof body.test.triviaEvery === "number" && body.test.triviaEvery >= 0) settings.triviaEvery = body.test.triviaEvery;
       if (typeof body.test.worldEvery === "number" && body.test.worldEvery > 0) settings.worldEvery = body.test.worldEvery;
+      if (typeof body.test.dropEvery === "number" && body.test.dropEvery > 0) settings.dropEvery = Math.ceil(body.test.dropEvery);
+      if (body.test.dropLook === "air" || body.test.dropLook === "red") settings.dropLook = body.test.dropLook;
       if (Array.isArray(body.test.worldOrder)) settings.worldOrder = body.test.worldOrder.filter((id): id is WorldId => WORLD_IDS.includes(id));
     }
     for (let i = 0; i < 40; i++) {

@@ -2,8 +2,8 @@ import { looksPersonal } from "./personal";
 import { ITEM_RE, OFFER_RE, SLUG_RE } from "./ids";
 
 // (topsee, topopen: a good at the top of home, 热门 15, on the screen for a moment, and opened; nearsee, nearopen: one promoted
-// under a good like it, 类似商品)
-export const EVENT_KINDS = ["view", "search", "add", "checkout", "order", "keep", "share", "sell", "topsee", "topopen", "nearsee", "nearopen"] as const;
+// under a good like it, 类似商品; extrasee, extraadd: 结算前再看看 came up, and something of it went along to checkout, T249)
+export const EVENT_KINDS = ["view", "search", "add", "checkout", "order", "keep", "share", "sell", "topsee", "topopen", "nearsee", "nearopen", "extrasee", "extraadd"] as const;
 export type EventKind = typeof EVENT_KINDS[number];
 const PAGES = ["home", "shops", "shop", "buy", "good", "order", "sell", "privacy", "other"] as const;
 export interface NewEvent {

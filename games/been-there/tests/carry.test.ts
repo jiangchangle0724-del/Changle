@@ -102,7 +102,7 @@ function table(s: E.GameState) {
 
 const MIDDLES = [
   "roll", "permit", "buy", "auction", "debt", "end", "card-route", "card-player", "card-house", "koi", "water", "tango", "tango-reply", "ban", "dance", "scores",
-  "mumbai", "peek", "bet", "freeze", "jump", "quiz", "splash", "reverse", "coe", "barrier", "sales", "policy", "silence",
+  "mumbai", "peek", "bet", "freeze", "jump", "quiz", "splash", "reverse", "coe", "barrier", "sales", "policy", "silence", "bags",
 ];
 
 /** Many games, looked at each time they come to something new to decide. */

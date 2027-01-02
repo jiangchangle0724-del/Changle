@@ -215,6 +215,9 @@ export async function step(within: Page | Locator, what: string): Promise<void> 
   }).toPass({ timeout: 20_000 });
 }
 
+/** On from 结算前再看看 (T249, src/client/ui/Extra.tsx), which 去结算 comes by once a cart where the shop has two more goods with pictures to show. */
+export const passExtra = (page: Page): Promise<void> => page.locator(".extra-goods + .dock .btn-primary").click();
+
 /** A part of the editor folded to a row (T95, src/client/ui/Editor.tsx), opened by its name. */
 export async function unfold(page: Page, name: string): Promise<void> {
   const fold = page.locator("details.fold").filter({ has: page.locator("summary strong", { hasText: new RegExp(`^${name}$`) }) });
