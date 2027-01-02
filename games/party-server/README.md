@@ -153,11 +153,13 @@ instead, `site/src/party/dj/`.)
   puts everyone in their place (`places.ts`: the coach in the middle of what the words leave free,
   the players at both wings, one class on the right in a lesson, a line at the bow) and moves the
   camera. The coach is one of two teachers, 小乐 and 小常, whoever the song suits (`outfits.ts`: which
-  suit, its colours, hair, eyes), each suit a file of its own (`assets/coach/<suit>.gz`, 0.3 to 0.45
+  suit, its colours, hair, eyes), each suit a file of its own (`assets/coach/<suit>.gz`, 0.5 to 0.65
   MB, made by `art/coach/`; `suit.ts` reads it), fetched when a song wants it and kept while the next
-  few play (`wardrobe.ts`). `teacher.ts` is what they're made of (skin, hair that shines along its
-  locks, cloth, satin, denim, knit, metal, sequins; `weave.ts` the folds, seams, threads and patterns of the
-  clothes, worked out from where each pixel is on the body, so the files stay as light; `face.ts` draws the face), `body.ts` the skeleton that takes
+  few play (`wardrobe.ts`); their two heads are files too (0.33 MB each, `head.ts`), fetched once. `teacher.ts` is what they wear
+  (cloth, satin, denim, knit, metal, sequins: `attire.ts` the words for it; `weave.ts` the folds, seams, threads and patterns of the
+  clothes, worked out from where each pixel is on the body, so the files stay as light), `skin.ts` the skin, light going a little way into it,
+  `hair.ts` the hair, strips with strands drawn on them that let through what's between, `makeup.ts` paints the face's picture (brows, lids,
+  lips, cheeks, freckles) for each costume and `face.ts` says which shapes a look is made of, `body.ts` the skeleton that takes
   a pose, `fingers.ts` and `hands.ts` the hands, `solve.ts` what keeps hands, arms and legs out of
   each other, the head and the body (below). The glowing hand is the one to follow. The players are
   one lighter model (`dancer.ts`, `bones.ts`, `dress.ts`; `assets/dancer/dancer.gz`, 0.45 MB, from
@@ -576,13 +578,19 @@ puts no canvas on the screen, not even a plain one on an empty page (12-31).
 
 Everybody's models are made by code, in Python 3.11 (`pip install bpy numpy pillow scikit-image numba`).
 
-* **The teachers** (`art/coach/`): shapes written as distances (`figure.py` the two of them, `hand.py`,
-  `hair.py` lock by lock, `clothes.py`, `hats.py`, `shoes.py`), turned into a mesh, simplified
-  (`thin.mjs`: `npm install --no-save meshoptimizer` here first), settled back on the shape, given their light in
-  the folds, hung on 64 bones (`rig.py`) and packed (`suit.py`). `art/coach/all.sh [suits…]` makes
-  them, two at a time, about half a minute each (`PYTHON=` for the Python to use); `build.py` lists
+* **The teachers** (`art/coach/`): two people who don't exist. Their faces and bodies are mixed (`who.py`) from MakeHuman's base
+  mesh and its shapes, which its authors gave away as CC0 (`human.npz` is the part of them we use, `fetch_human.py` takes it out of a
+  checkout; none of its program is here), and stood on the moves' own bones (`human.py`): how long an arm or a leg is never changes,
+  the camera compares people with it. `head.py` makes the two heads (sixteen shapes the looks are blended from, lids that
+  close over the ball, lashes, teeth), a file each; `hair.py` grows every hairstyle strand by strand from the scalp; `bare.py` is what shows of
+  the skin in each suit, and the socks. The clothes are cut as distances round a plain clay figure (`figure.py`, `clothes.py`,
+  `hats.py`, `shoes.py`, `hand.py`), lapels, collars, sashes and the like as real sheets of cloth (`tailor.py`), and carried to the two bodies by one smooth field
+  (`fit.py`), trouser legs and sleeves then falling straight instead of following the limb in (`Fall`). Simplified
+  (`thin.mjs`: `npm install --no-save meshoptimizer` here first), given their light in the folds, hung on 64 bones (`rig.py`) and packed
+  (`suit.py`). `art/coach/all.sh` makes both heads and every suit, two at a time, in about a quarter of an hour; `all.sh <suits…>`
+  only those, half a minute each (`PYTHON=` for the Python to use). `python head.py girl quick` tries a face in two seconds. `build.py` lists
   who wears what. A new song: a suit there is, in other colours, in `src/client/stage/outfits.ts`, or
-  a new one in `build.py`.
+  a new one in `build.py`. When the bodies change: their sizes in `SHAPES` (`src/client/stage/body.ts`) too, and `npx tsx scripts/detours.ts`.
 * **The players** (`art/*.py`, Blender): `python art/pack.py` models, rigs, dresses and packs them all
   into `assets/dancer/dancer.gz` in about 6 minutes.
 

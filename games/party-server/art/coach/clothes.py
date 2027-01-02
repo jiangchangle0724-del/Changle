@@ -117,6 +117,27 @@ def seat(P, ease=0.0):
     return smin(d, ball(X, (0.0660, HIP - 0.018, -0.050), 0.0750 + ease), 0.040)
 
 
+def over_seat(P, d, ease=0.0165):
+    """a loose top's last inches: over the seat, not through it"""
+    return smin(d, smax(seat(P, ease), P[:, 1] - 0.955, 0.020), 0.012)
+
+
+def seat_at(ease):
+    """how far out from the middle (x 0, z -0.004) the seat with this much room comes at an angle and a height; 0 below it"""
+    A, Y, r = np.linspace(-np.pi, np.pi, 145), np.linspace(0.72, 1.0, 57), np.linspace(0.04, 0.24, 201)
+    a, y = np.meshgrid(A, Y, indexing="ij")
+    G = np.stack([np.sin(a)[..., None] * r, np.broadcast_to(y[..., None], (*a.shape, len(r))), np.cos(a)[..., None] * r - 0.004], -1)
+    R = ((seat(G.reshape(-1, 3), ease).reshape(*a.shape, -1) < 0) * r).max(-1)
+
+    def at(a_, y_):
+        from scipy.ndimage import map_coordinates
+
+        a_, y_ = np.broadcast_arrays(a_, y_)
+        return map_coordinates(R, [(np.arctan2(np.sin(a_), np.cos(a_)) + np.pi) / (2 * np.pi) * 144, np.clip((y_ - 0.72) / 0.28, 0, 1) * 56], order=1, mode="nearest") * (y_ > 0.722)
+
+    return at
+
+
 def tuck(P, d):
     """a top's last inches, down inside the belt, blousing a little over it"""
     w, z = (0.1250, 0.0950) if F.WHO == "girl" else (0.1310, 0.0980)
@@ -296,7 +317,7 @@ def tee(hem=0.862, sleeve_to=0.150, ease=0.012, flare=0.010, tight=False):
     def body(P):
         d = trunk(P, ease, 0.004)
         if hem < 0.93:
-            low = smin(straight(P, d) if F.WHO == "boy" else d, ell(P, (0, HIP - 0.01, -0.006), (0.150 + ease * 0.7, 0.1200, 0.108 + ease * 0.7)), 0.060)
+            low = over_seat(P, smin(straight(P, d) if F.WHO == "boy" else d, ell(P, (0, HIP - 0.01, -0.006), (0.150 + ease * 0.7, 0.1200, 0.108 + ease * 0.7)), 0.060))
         else:
             low = tuck(P, d)
         a = np.arctan2(P[:, 0], P[:, 2])
@@ -509,7 +530,8 @@ def blazer(low=1.090, hem=0.800, shawl=True):
         d = smin(d, ell(P, (0, HIP + 0.080, -0.003), (0.1500, 0.1300, 0.1120)), 0.050)
         # (over the hips, and wider than the trousers all the way down)
         w = np.interp(P[:, 1], [0.79, 0.83, 0.87, 0.91, 0.95, 0.99, 1.03], [0.1815, 0.1795, 0.1765, 0.1710, 0.1645, 0.1580, 0.1530])
-        d = smin(d, np.maximum((np.hypot(P[:, 0] / w, (P[:, 2] + 0.006) / (w * 0.725)) - 1) * w * 0.78, P[:, 1] - 1.05), 0.026)
+        d = smin(d, smax((np.hypot(P[:, 0] / w, (P[:, 2] + 0.006) / (w * 0.725)) - 1) * w * 0.78, P[:, 1] - 1.05, 0.090), 0.034)
+        d = over_seat(P, d)
         X = mirror(P)
         return d - side_folds(P, 1.10, 0.0026) - 0.004 * ramp(0.95, 0.80, P[:, 1]) * np.sin(3 * np.arctan2(X[:, 0], P[:, 2]))
 
@@ -649,7 +671,7 @@ def shirt(short=True, tucked=True, open_=False, shut=False):
         if tucked:
             d = tuck(P, d)
         else:
-            d = smin(straight(P, d), ell(P, (0, HIP - 0.012, -0.008), (0.1760, 0.1300, 0.1300)), 0.060)
+            d = over_seat(P, smin(straight(P, d), ell(P, (0, HIP - 0.012, -0.008), (0.1760, 0.1300, 0.1300)), 0.060))
         a = np.arctan2(P[:, 0], P[:, 2])
         k = ramp(1.06, 0.95, P[:, 1]) if tucked else 0
         return d - side_folds(P, 1.09, 0.0040) - (gather(a, 13, 0.0030, k, 1.0) if tucked else 0)
@@ -1163,7 +1185,7 @@ def skirt(hem=0.655, wide=0.255, pleats=22, deep=0.0085, tiers=1, y0=HIP + 0.070
     # (as narrow as the waist till it's out from under its band)
     low = (y0 - HIP - 0.050) / (y0 - hem)
 
-    def radius(a, k):
+    def radius(a, k, pleated=True):
         k = np.maximum(0, (k - low) / (1 - low))
         if tiers > 1:
             u = k * tiers
@@ -1171,12 +1193,18 @@ def skirt(hem=0.655, wide=0.255, pleats=22, deep=0.0085, tiers=1, y0=HIP + 0.070
             v = u - n
             return top + (wide - top) * (n + v ** 0.7 * 1.22) / tiers + 0.0075 * v * np.sin((11 + 3 * n) * a + n * 1.7) + 0.0030 * v * np.sin((23 + 5 * n) * a + 1)
         p = (a * pleats / (2 * np.pi)) % 1.0
-        return top - 0.0010 + (wide - top) * k ** 0.68 + deep * (0.12 + 0.88 * ramp(0.05, 0.45, k)) * (np.where(p < 0.80, p / 0.80, (1 - p) / 0.20) - 0.5)
+        return top - 0.0010 + (wide - top) * k ** 0.68 + pleated * deep * (0.12 + 0.88 * ramp(0.05, 0.45, k)) * (np.where(p < 0.80, p / 0.80, (1 - p) / 0.20) - 0.5)
+
+    seat_ = seat_at(0.0140)
 
     def at(u, w):
         a = u * 2 * np.pi
-        r = radius(a, w)
-        return np.column_stack([np.sin(a) * r, y0 - (y0 - hem) * w, np.cos(a) * r / oval(w, np.cos(a))])
+        r, y = radius(a, w, False), y0 - (y0 - hem) * w
+        x, z = np.sin(a) * r, np.cos(a) * r / oval(w, np.cos(a)) + 0.004
+        # (over the seat, wherever that comes out further)
+        b, R = np.arctan2(x, z), np.hypot(x, z)
+        R = smax(R, seat_(b, y) * ramp(y0, y0 - 0.024, y), 0.014) + radius(a, w) - r
+        return np.column_stack([np.sin(b) * R, y, np.cos(b) * R - 0.004])
 
     def f(P):
         k = np.clip((y0 - P[:, 1]) / (y0 - hem), 0, 1)
