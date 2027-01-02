@@ -1021,6 +1021,22 @@ try {
   assert.equal(await page.evaluate(async (secret) => (await fetch("/inbox", { method: "POST", credentials: "omit", headers: { "Content-Type": "application/pdf", Authorization: `Bearer ${secret}` }, body: "%PDF-1.4 invented" })).status, inboxSecret), 401);
   await page.getByRole("button", { name: "首页", exact: true }).click();
   console.log("IMP-10: the inbox turned on, a Shortcut-style PDF waiting sealed, opened into the preview, deleted, two taken together, turned off");
+  // Back after months away, the home shows the last months it knows of. A line written down today brings it up to now, with more
+  // of them than before; taken out again elsewhere, there are as many as there were, and the flowers, which are kept as they
+  // were last drawn, are theirs (until 2 January 2027 the home came back without any).
+  await page.locator(".months button").first().waitFor();
+  const knew = await page.locator(".months button").count();
+  await enterLine(page, { amount: "4.10", what: "INVENTED KIOSK" });
+  await until(page, `document.querySelectorAll(".months button").length > ${knew}`, "the home is up to now");
+  await place(page, "流水");
+  await page.locator("#ledger-search").fill("INVENTED KIOSK");
+  await page.locator(".line").filter({ hasText: "$4.10" }).locator(".line-head").click();
+  await page.getByRole("button", { name: "移除这一笔", exact: true }).click();
+  await page.locator(".line").filter({ hasText: "$4.10" }).waitFor({ state: "detached" });
+  await page.getByRole("button", { name: "首页", exact: true }).click();
+  await homeTitle(page).waitFor();
+  await until(page, `document.querySelectorAll(".months button").length === ${knew} && !!document.querySelector(".bloom-stage canvas")`, "and as it was before");
+  assert.deepEqual(errors.filter((line) => line.startsWith("TypeError")), [], "and its flowers with it");
   // A write that comes back 423: the vault was locked on the server meanwhile (here, told so from the page). What was
   // saved stays on this device and is said not to be on the server yet; opened again, the vault sends it.
   await page.getByRole("button", { name: "导入账单" }).click();
@@ -5049,6 +5065,35 @@ try {
     await on.keyboard.press("Escape");
     await on.locator(".currency-pick").getByRole("button", { name: "CNY", exact: true }).waitFor();
     assert.equal(await came() - before, 0, "apart, each currency has its own month");
+    // (the way to write one down is there for the next, also while what was written last is still said; and a phone takes a canvas's
+    // memory back from a page it has put away, and gives it again: the flowers are made anew then, and are what they have become
+    // since the home came up, here a month of yuan that had only meals in it, and has groceries now)
+    await on.locator(".currency-pick").getByRole("button", { name: "CNY", exact: true }).click();
+    await on.locator(".snack").getByText("记好了：编造的火锅店 ¥50.00", { exact: true }).waitFor();
+    await enterLine(on, { amount: "300", what: "编造的菜场", under: "groceries", cash: "CNY" });
+    await on.locator(".snack").getByText("记好了：编造的菜场 ¥300.00", { exact: true }).waitFor();
+    const atRest = '!document.querySelector(".bloom-stage canvas").hasAttribute("data-moving")', drawn = `(() => {
+      const it = document.querySelector(".bloom-stage canvas"), small = document.createElement("canvas"), pen = small.getContext("2d");
+      small.width = small.height = 40;
+      it.dispatchEvent(new Event("redraw"));
+      pen.drawImage(it, 0, 0, 40, 40);
+      return Array.from(pen.getImageData(0, 0, 40, 40).data);
+    })()`;
+    await new Promise((done) => setTimeout(done, 600));
+    await until(on, atRest, "the flower has its new petals, and is at rest");
+    const flower = await on.evaluate(drawn) as number[];
+    await on.evaluate(`new Promise((done) => {
+      const it = document.querySelector(".bloom-stage canvas"), memory = it.getContext("webgl2").getExtension("WEBGL_lose_context");
+      it.addEventListener("webglcontextlost", () => setTimeout(() => memory.restoreContext(), 100), { once: true });
+      it.addEventListener("webglcontextrestored", () => setTimeout(done, 1600), { once: true });
+      memory.loseContext();
+    })`);
+    await until(on, atRest, "made anew, and at rest");
+    const anew = await on.evaluate(drawn) as number[], other = Array.from({ length: 1600 }, (_, i) => [0, 1, 2, 3].reduce((sum, k) => sum + Math.abs(anew[4 * i + k]! - flower[4 * i + k]!), 0)).filter((by) => by > 90).length;
+    // (the others it can be made of differ in some 850 of them; where it has turned to, in some 50)
+    assert.ok(other < 200, `made anew it is the same flower (${other} of its 1600 points are not)`);
+    await on.locator(".snack").getByRole("button", { name: "撤销", exact: true }).click();
+    await on.locator(".currency-pick").getByRole("button", { name: "CAD", exact: true }).click();
     await on.getByRole("button", { name: "说明 · 汇率", exact: true }).click();
     await money.getByLabel("换算后合在一起算").check();
     await on.keyboard.press("Escape");

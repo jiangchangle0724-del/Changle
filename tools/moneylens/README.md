@@ -1162,7 +1162,8 @@ be counted. The rules they keep:
   motion puts everything where it is going at once. A machine that cannot keep up draws fewer points, then stops swaying;
   its moves take as long as anywhere, in fewer pictures, and at rest there is one as sharp as the screen.
 * One canvas goes from screen to screen (`onStage`), ready to draw, so that the home has its flower from the first moment
-  one comes back to it.
+  one comes back to it. A phone may take its memory back from a page it has put away, and gives it again hours later: what
+  is put on it then is what there is at that moment, so `start` asks for it and keeps nothing of the day it was written.
 * What the light sees is kept as a colour and compared in our own shader, not by the graphics chip (`sampler2DShadow`):
   in Apple's simulator that found everything in the dark.
 * No picture is loaded and no library: `flower3d.ts` comes after the first paint, into a room kept for it.
