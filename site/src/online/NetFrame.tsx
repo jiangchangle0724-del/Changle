@@ -1,5 +1,5 @@
 import { CircleHelp, Eye, Tv, Users } from "lucide-react";
-import { createContext, lazy, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, lazy, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { GAME_BY_ID } from "../games/registry";
 import { setLight } from "../lib/motion";
 import { Sheet } from "../components/Sheet";
@@ -27,6 +27,7 @@ import { LateSheet } from "../components/ScreenGuard";
 import { pageAgain } from "../ui/footEdge";
 import { HallButton } from "../ui/HallButton";
 import { LangSwitch } from "../ui/LangSwitch";
+import { useFromTheTop } from "./fromTheTop";
 import { useActionsInView, useMoreBelow } from "./useActionsInView";
 import { canGrow } from "../lib/toolbar";
 
@@ -106,11 +107,7 @@ export function NetFrame({
   const following = follow && !bigScreen;
   const screenRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
-  // a game starts at its top, not wherever the lobby (or the last game) was scrolled to
-  useLayoutEffect(() => {
-    if (following) window.scrollTo(0, 0);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  useFromTheTop(following);
   useActionsInView(screenRef, bodyRef, following, lang);
   // (the lobby and a game are different darks: the strip behind Safari's bar goes along)
   useEffect(pageAgain, []);

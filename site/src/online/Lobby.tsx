@@ -16,6 +16,7 @@ import { loadScreen } from "./games/screens";
 import { amid, first } from "./names";
 import { NetFrame, useFrame } from "./NetFrame";
 import { read, write } from "./phone";
+import { useFromTheTop } from "./fromTheTop";
 import { useRoom, useRoomEvent } from "./RoomContext";
 import { canShare, useInvite } from "./share";
 import { CallCard } from "./table/CallCard";
@@ -54,6 +55,7 @@ const TELL_MS = 90;
  */
 export function Lobby({ onLeave }: { onLeave: () => void }) {
   useLastLook(".lobby-screen");
+  useFromTheTop();
   return (
     <NetFrame center={null} onLeave={onLeave} className="lobby-screen" follow={false} dock={false} tv>
       <LobbyTable />

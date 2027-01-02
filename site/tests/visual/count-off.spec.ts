@@ -113,3 +113,29 @@ test('the big screen shows who has, and whose turn it is to say so', async ({ pa
   room.later(80_000);
   await expect(layer(page)).toHaveCount(0);
 });
+
+test.describe('an iPhone that goes on thinking its keyboard is up (pinned.spec.ts)', () => {
+  test.use({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.5 Mobile/15E148 Safari/604.1', viewport: { width: 393, height: 760 } });
+  test('the layer is over the whole glass all the same, however far down the lobby was', async ({ page }) => {
+    await page.addInitScript(() => {
+      const v = Object.assign(new EventTarget(), { offsetLeft: 0, offsetTop: 0, pageLeft: 0, pageTop: 0, scale: 1 });
+      Object.defineProperty(v, 'width', { get: () => innerWidth });
+      Object.defineProperty(v, 'height', { get: () => innerHeight - 329 });
+      Object.defineProperty(window, 'visualViewport', { configurable: true, value: v });
+    });
+    const room = await table(page, CODE);
+    await page.goto(`/t/${CODE}`);
+    await expect(page.locator('.lobby-count')).toBeVisible();
+    await page.evaluate(() => {
+      const box = document.documentElement.classList.contains('is-boxed') ? document.body : document.scrollingElement!;
+      box.scrollTop = 420;
+    });
+    room.does(ME, { a: 'line' });
+    await expect(layer(page).locator('.rgq-one').first()).toBeVisible();
+    await expect.poll(() => layer(page).evaluate(e => {
+      const r = e.getBoundingClientRect();
+      const on = (x: number, y: number) => e.contains(document.elementFromPoint(x, y));
+      return [Math.round(r.top), Math.round(r.bottom - innerHeight), on(12, 40), on(innerWidth - 12, 40), on(innerWidth / 2, innerHeight - 20)];
+    })).toEqual([0, 0, true, true, true]);
+  });
+});
