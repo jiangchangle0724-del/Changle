@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { API } from "../../config";
 import { otherTongue, stockGloss } from "../../data/punchline";
 import type { T } from "../../i18n";
 import { api } from "../../lib/api";
+
+/** Every phone may ask for them. */
+export { mayGloss } from "../../lib/tongues";
 
 /**
  * 回答配翻译: what an answer says in the other language, in small type under it, as the prompts have always had
@@ -20,9 +22,6 @@ const WAIT_MS = 9500;
 const TRIES = 2;
 /** How many go at once: few enough that the first are back before the show gets to them. */
 const AT_ONCE = 6;
-
-/** Every phone may ask for them. (A preview on this computer has to point at a test server before it may spend anything, as the site's other AI.) */
-export const mayGloss = (): boolean => !(["localhost", "127.0.0.1", "[::1]"].includes(location.hostname) && new URL(API).hostname === "rooms.changle.ca");
 
 /** The prompt an answer is to, in the answer's own language and in the other, without the names of whoever is here. */
 function promptOf({ text, ask }: Line, names: readonly string[]): { ask: string; asked: string } {

@@ -42,7 +42,7 @@ export function TruthGuest({ guest, lang, also = false }: { guest: Guest; lang: 
   const name = guestName(guest, lang);
   const other = guestName(guest, lang === "zh" ? "en" : "zh");
   const game = GUESTS[guest.game].name;
-  const by = [also && other !== name && other, guest.game === "dance" && DANCE_SONGS[guest.song].by].filter(Boolean).join(" · ");
+  const by = [also && other !== name && other, guest.game === "dance" && DANCE_SONGS[guest.song].by[lang]].filter(Boolean).join(" · ");
   const set = setOf(guest);
   return (
     <div className="td-guest" style={lightOf(guest)} data-game={guest.game}>

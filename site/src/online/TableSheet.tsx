@@ -1,13 +1,16 @@
 import { ChevronRight, Crown, House, Maximize, MonitorSpeaker, Music, Sparkles, Tv, UserPlus, Volume2, VolumeX, UsersRound } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Sheet } from "../components/Sheet";
 import type { T } from "../i18n";
 import { setSoundEnabled } from "../lib/sound";
+import { otherHalves } from "../lib/tongues";
 import { MAX_SEATS, type SeatView } from "../shared/protocol";
+import { inBoth, tongueOf } from "../shared/tongue";
 import { useStore } from "../store";
 import { Art } from "../ui/Art";
 import { LangSwitch } from "../ui/LangSwitch";
 import { warmLoud } from "./loud/door";
+import { TABLE_PENALTIES as PENALTIES } from "./penalty";
 import { useRoom } from "./RoomContext";
 import { AddHere } from "./table/AddHere";
 import { Sitter } from "./table/Sitter";
@@ -15,13 +18,6 @@ import "./table/sheets.css";
 
 /** What 回大厅 does, said before it: the seat is held (engine/room.ts), and where the way back is (table/BackToTable.tsx). */
 const KEPT: T = { zh: "座位给你留半分钟。想回来，点大厅上面那颗黄色按钮。", en: "Your seat is kept for half a minute. To come back, tap the yellow button on the home page." };
-/** Penalties a table can take instead of drinking, ready to tap (24 characters at most, as the server keeps them). */
-const PENALTIES: T[] = [
-  { zh: "十个深蹲", en: "10 squats" },
-  { zh: "学一声猫叫", en: "Meow like a cat" },
-  { zh: "夸右边的人", en: "Praise your neighbour" },
-  { zh: "讲个冷笑话", en: "Tell a bad joke" },
-];
 
 /**
  * Everything about the table that is not the game: who is seated (tap someone for more), what a
@@ -262,7 +258,14 @@ function Penalty({ open }: { open: boolean }) {
     setText(ready ? "" : now);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
-  const set = (t: string) => act({ a: "penalty", text: t });
+  const last = useRef("");
+  const set = (t: string) => act({ a: "penalty", text: (last.current = t) });
+  /** one the host typed: in the other language too, for whoever reads that (the ready ones come with both) */
+  const write = (t: string) => {
+    set(t);
+    const names = (room?.seats ?? []).map((s) => s.name);
+    void otherHalves([{ kind: "penalty", text: t }], names).then(([too]) => too && last.current === t && act({ a: "penalty", text: t, both: inBoth(t, tongueOf(t, names), too) }));
+  };
   if (!isHost)
     return (
       <p className="ts-penalty-is">
@@ -291,7 +294,7 @@ function Penalty({ open }: { open: boolean }) {
           className="field"
           onSubmit={(e) => {
             e.preventDefault();
-            set(text);
+            write(text.replace(/\s+/g, " ").trim());
             (document.activeElement as HTMLElement | null)?.blur();
           }}
         >

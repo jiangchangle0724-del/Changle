@@ -334,6 +334,10 @@ export type TruthView = {
   rand?: boolean;
   /** the card on the table is one the table wrote */
   own?: boolean;
+  /** ...in which language (its words in that one say which card it is; its other half can come a moment later) */
+  wrote?: "zh" | "en";
+  /** ...and it has no other half yet: the phone of whoever was picked asks for one (lib/tongues.ts) */
+  bare?: true;
   /** ...or one that only comes up on a feast (data/truthFestive.ts): which */
   season?: Season;
   /** ...or one from around the world (data/truthWorld.ts): from where, and what people do there */
@@ -1843,6 +1847,8 @@ export type RoomView = {
   host: string;
   seats: SeatView[];
   penalty: string;
+  /** ...in both languages, when the host typed it and their phone has had it put into the other (a screen shows its own: online/RoomContext.tsx) */
+  penaltyBoth?: T;
   front: number;
   game: GameView | null;
   /** which game is on, even when this view leaves its details out (a big screen) */
@@ -1932,7 +1938,7 @@ export type Action =
   | { a: "buddy"; pen: string; line?: string }
   /** 流氓十三张: she says something, asked by whoever is her, or by those she drinks with once they have called her */
   | { a: "lady"; pen: string; line: string }
-  | { a: "penalty"; text: string }
+  | { a: "penalty"; text: string; both?: T }
   | { a: "g"; g: GameAction };
 
 /** Drawing ops; coordinates are 0..1 of the plate, width is a fraction of the plate size. */

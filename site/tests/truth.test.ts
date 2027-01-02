@@ -2,7 +2,7 @@
  * Truth or dare on the phone (src/games/truthRules.ts). Run with `npx tsx tests/truth.test.ts`
  *  1. A fair bottle: who it may land on.
  *  2. Names on the ring: a long one gets smaller, then cut short.
- *  3. What one phone keeps between games: the table's own cards, and which cards it has met, on any evening.
+ *  3. What one phone keeps between games: the table's own cards (and how they go into the other language), and which cards it has met, on any evening.
  *  4. Each player's limits: which cards they skip.
  *  5. The table's soundtrack on one phone: a slow, quiet groove for each heat.
  *  8. Christmas, New Year's and Lunar New Year: when, how their cards are dealt, and what's on them.
@@ -16,13 +16,13 @@ const store = new Map<string, string>();
 };
 
 const { fairSeats, headStart } = await import("../src/shared/truthFair");
-const { breakLines, emsOf, freshFirst, fitLines, layLines, marked, unmarked, markMet, meant, meantSays, OWN_MAX, phrasesOf, readMet, readOwn, readSeating, seatedTonight, writeOwn, writeSeating } = await import("../src/games/truthRules");
+const { breakLines, emsOf, freshFirst, fitLines, layLines, marked, unmarked, markMet, meant, meantSays, ownLang, OWN_MAX, phrasesOf, readMet, readOwn, readSeating, seatedTonight, writeOwn, writeSeating } = await import("../src/games/truthRules");
 const { DARES, TRUTHS, SECRETS, limitsOf, heatFor, SAY_NO, sayNo, saysNo } = await import("../src/data/truthDare");
 const { FESTIVE, WORLD, cardAt, dealsNow, deckSizes, grown, placesOf, woven } = await import("../src/data/truthFestive");
 const { countries, fromOf, LANDS } = await import("../src/data/truthWorld");
 const { seasonOf } = await import("../src/shared/season");
-const { SLIP_MAX, SLIP_TEXT } = await import("../src/shared/engine/games/truth");
-const { OWN_TEXT } = await import("../src/games/truthRules");
+const { SLIP_MAX } = await import("../src/shared/engine/games/truth");
+const { cardRoom, inBoth, says: saysIn, tongueOf, unnamed } = await import("../src/shared/tongue");
 const { BEDS } = await import("../src/games/truthMusic");
 
 let failed = 0;
@@ -176,7 +176,39 @@ store.set(
   ]),
 );
 ok(readOwn().length === 1 && readOwn()[0].id === "z", "only cards that make sense are read back");
-ok(OWN_MAX === SLIP_MAX && OWN_TEXT === SLIP_TEXT, "one phone and the rooms server take the same number and length of cards");
+ok(OWN_MAX === SLIP_MAX, "one phone and the rooms server take the same number of cards");
+writeOwn([
+  { id: "a", k: "dare", text: "学猫叫", lang: "zh", too: "Meow like a cat." },
+  { id: "b", k: "dare", text: "666", too: "" },
+  { id: "c", k: "truth", text: "你怕什么", too: 5 as never },
+]);
+ok(JSON.stringify(readOwn().map((c) => c.too)) === '["Meow like a cat.","",null]' && !("too" in readOwn()[2]), "its other half is kept with it, and only if it is one");
+ok(readOwn()[0].lang === "zh" && ownLang(readOwn()[1], []) === null && ownLang(readOwn()[2], []) === "zh", "and what it was written in, or what it looks like");
+
+// 3a+. a card in both languages (src/shared/tongue.ts; what the AI makes of it: tests/ai-gloss.test.ts)
+ok(JSON.stringify(inBoth("学猫叫", "zh", "Meow")) === '{"zh":"学猫叫","en":"Meow"}' && JSON.stringify(inBoth("Meow", "en", "学猫叫")) === '{"zh":"学猫叫","en":"Meow"}', "whichever it was typed in");
+ok(inBoth("学猫叫", "zh").en === "学猫叫" && inBoth("Meow", "en", "").zh === "Meow" && inBoth("🔥", null).en === "🔥", "as it was typed until its other half comes");
+ok(saysIn("Where did 老王 go", "en") && !saysIn("老王去哪了", "en") && saysIn("去问 Kev", "zh") && !saysIn("Ask Kev", "zh"), "a name keeps its own letters");
+for (const [text, lang] of [
+  ["学猫叫", "zh"], ["Meow like a cat", "en"], ["666 🔥", null], ["唱 Let It Go", "zh"], ["玩一局 truth or dare 输了喝", "zh"], ["LOL 笑死", "zh"], ["KTV 唱一首", "zh"], ["send 一个 message 给前任", "zh"],
+  ["Who knows 老王 best?", "en"], ["Would you date 老王?", "en"], ["Say “我爱你” to the person on your left", "en"], ["“Hola” en español", "en"],
+  ["Kiss 小雨", "en"], ["小雨 has to sing", "en"], ["小雨和 Kev 对视", "zh"], ["小雨 Kev 亲", "zh"], ["小雨", null],
+] as const)
+  ok(tongueOf(text, ["小雨", "Kev"]) === lang, `${text}: ${lang ?? "nothing to put into words"} (${tongueOf(text, ["小雨", "Kev"])})`);
+ok(cardRoom("学猫叫") === 60 && cardRoom("Meow like a cat") === 120 && cardRoom("Meow 一声") === 60 && cardRoom("") === 120, "English has room for twice the letters");
+{
+  const names = ["小明", "小明明", "Jay", "J", "Ann-Marie", "Jay", " Kev "];
+  const a = unnamed("让小明明和jay对视，J 倒数", names);
+  ok(a.text === "让P1和P2对视，J 倒数", `nobody's name leaves the phone, the longest first (${a.text})`);
+  ok(a.back("P1 and P2 look into each other's eyes. J counts down.") === "小明明 and Jay look into each other's eyes. J counts down.", "and they are back in the answer");
+  ok(a.back("P1 looks at somebody") === null && a.back("P1, P2 and P3") === null, "one lost, or one made up: not this card");
+  const b = unnamed("Give 小明 and Ann-Marie a hug, no jaywalking", names);
+  ok(b.text === "Give P1 and P2 a hug, no jaywalking" || b.text === "Give P2 and P1 a hug, no jaywalking", `a name inside a word is none (${b.text})`);
+  ok(b.back(b.text.startsWith("Give P1") ? "抱一下 P1 和 P2，不许乱穿马路" : "抱一下 P2 和 P1，不许乱穿马路") === "抱一下小明和 Ann-Marie，不许乱穿马路", `Chinese closes up round a Chinese name (${b.back("抱一下 P1 和 P2，不许乱穿马路")})`);
+  const c = unnamed("跟 Kev 打一局 P1", names);
+  ok(c.text === "跟 Q1 打一局 P1" && c.back("Play P1 with Q1") === "Play P1 with Kev", `a card that says P1 itself (${c.text})`);
+  ok(unnamed("学猫叫", names).back("Meow") === "Meow" && unnamed("a.b", ["a.b", "(x"]).text === "P1", "no name, nothing changed; a name with a mark in it");
+}
 
 // 3b. cards this phone has met, in its own games and at tables online, come last
 {
