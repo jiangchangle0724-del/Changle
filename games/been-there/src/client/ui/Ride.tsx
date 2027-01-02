@@ -450,6 +450,8 @@ export function Ride({
     }, 60);
     // Choose once so the camera doesn't switch paths as models finish loading.
     const ride3d = !reduced && plan.legs[0].steps > 0 && wrapEl?.classList.contains("w3d");
+    /** How many spaces were walked before each stretch of the move. */
+    const walkedBefore = plan.legs.map((_, j) => plan.legs.slice(0, j).reduce((a, l) => a + l.steps, 0));
     const turnMs = (360 / N) * 1000 / TURN.max;
     // Sizes are read once (and again if the screen turns), never inside a frame: a read after the
     // frame's writes would make the browser lay the page out again on the spot.
@@ -678,7 +680,8 @@ export function Ride({
           once(`s${j}-${s}`, () => {
             if (t - (L.at + s * L.per) > 250) return;
             if (!reduced) pressSpace(r.svg, (((leg.from + leg.dir * s) % BOARD.length) + BOARD.length) % BOARD.length, j === plan.legs.length - 1 && s === leg.steps);
-            if (!quiet++) sfx.step();
+            // (the spaces of a card's move go on up from where the dice's left off)
+            if (!quiet++) sfx.step(walkedBefore[j] + s, j === plan.legs.length - 1 && s === leg.steps);
           });
         if (k >= leg.steps) {
           pos = lin = leg.from + leg.dir * leg.steps;

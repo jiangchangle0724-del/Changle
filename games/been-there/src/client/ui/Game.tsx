@@ -34,6 +34,7 @@ import { ArrivalFrame } from "./Photo";
 import { moveInPlay, planMove, rideEnd, rideMode, rideReady, rideUrgent, useRide, type RidePlan } from "./ridePlan";
 import { SettingsSheet } from "./Settings";
 import { spot } from "./spot";
+import { stage } from "./stage3d";
 import { Tip, useTip } from "./Tip";
 import { Touchdown } from "./Touchdown";
 import { Trade, type DealWith } from "./Trade";
@@ -688,6 +689,8 @@ function usePhoneSounds(v: RoomView, myMove: boolean, cash: number, ride: RidePl
     const bought = ev.some((e) => (e.t === "buy" && mine(e.p)) || (e.t === "auction" && mine(e.winner)));
     if (bought) {
       sfx.stamp();
+      // (on the 3D board its landmark springs up, half a second on: world3d/isles.ts GROW)
+      if (stage.room) sfx.grow(0.5);
       buzz(BUZZ.buy);
     }
     // (our own buildings coming up out of the ground, going back into it, a chip turned face down)

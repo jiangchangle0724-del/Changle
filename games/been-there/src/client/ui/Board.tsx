@@ -668,7 +668,7 @@ export function Board({
     // (whose turn it is is where the camera goes: in on them as the turn passes, and back. Not under a
     // test robot, whose tests measure a map at rest, unless a test asks for it)
     turnPush: zoomable && (!navigator.webdriver || (window as unknown as { __turnPush?: boolean }).__turnPush) ? TURN_PUSH.by : 0,
-    look: zoomable ? (tapped ? { at: tapped.spaces[0], key: tapped.key, push: ZOOM.m } : (builtHere(v) ?? bigRentHere(v))) : null,
+    look: zoomable ? (tapped ? { at: tapped.spaces[0], key: tapped.key, push: ZOOM.m } : (builtHere(v) ?? (isles3d ? boughtHere(v) : null) ?? bigRentHere(v))) : null,
     // (the space a question is about, above the play window: at the middle size at least, so the map can
     // go to it whichever side of the board it's on)
     aim: ending ? { at: s.ps[finale!]?.pos ?? 0, key: "finale", push: big ? FINALE.far : FINALE.zoom, mine: true, r: TOKEN_R } : zoomable && asked?.look ? { at: asked.spaces[0], key: asked.key, push: ZOOM.m, mine: v.you.seats.includes(asked.who) } : zoomable && under ? { at: feast[0], key: `year${eve.m.at}`, push: w3d ? ZOOM.l : ZOOM.m, mine: false, r: YEAR.r } : null,
@@ -953,10 +953,6 @@ export function setMapSize(size: MapSize) {
 
 const nextSize = (size: MapSize): MapSize => MAP_SIZES[(MAP_SIZES.indexOf(size) + 1) % MAP_SIZES.length];
 
-/**
- * The map's size, in the board's top right corner (clear of the round board at its smallest): a tap
- * makes it bigger, and from the largest back to the whole board. Its three marks say which size it is.
- */
 /** The city this device's own team built on a moment ago (its map looks at it as it comes up), or null. */
 function builtHere(v: RoomView): { at: number; key: string } | null {
   for (let i = v.feed.length - 1; i >= 0; i--) {
@@ -968,6 +964,29 @@ function builtHere(v: RoomView): { at: number; key: string } | null {
   return null;
 }
 
+/** How close the map goes to the island of a city just bought, and for how long (ms): over to it, its landmark up
+ * (world3d/isles.ts GROW), a look. */
+const NEW_CITY = { zoom: 5.4, ms: 2000 };
+/**
+ * The city this device's own team has just bought: the map goes in on its island, where the landmark springs up
+ * (world3d/isles.ts), then back to the team on turn. Null for anything older, or anybody else's.
+ */
+function boughtHere(v: RoomView): { at: number; key: string; spot: [number, number]; push: number; ms: number } | null {
+  for (let i = v.feed.length - 1; i >= 0; i--) {
+    const f = v.feed[i];
+    if (serverNow() - f.at > 2400) return null;
+    if (f.t !== "game" || (f.e.t !== "buy" && f.e.t !== "auction")) continue;
+    const who = f.e.t === "buy" ? f.e.p : f.e.winner;
+    const spot = stage.plates?.[CITY_AT[f.e.at]?.id ?? ""];
+    return who !== null && v.you.seats.includes(who) && spot ? { at: f.e.at, key: `b${f.id}`, spot, push: NEW_CITY.zoom, ms: NEW_CITY.ms } : null;
+  }
+  return null;
+}
+
+/**
+ * The map's size, in the board's top right corner (clear of the round board at its smallest): a tap
+ * makes it bigger, and from the largest back to the whole board. Its three marks say which size it is.
+ */
 function MapSizeButton({ size, onPick }: { size: MapSize; onPick: (s: MapSize) => void }) {
   const now = t(`map_${size}` as Key);
   const label = size === "l" ? t("mapWhole", { size: now }) : t("mapBigger", { size: now });
