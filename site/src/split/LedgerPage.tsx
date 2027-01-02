@@ -61,6 +61,8 @@ import { PictureSheet } from "./PictureSheet";
 import { reviewOf } from "./review";
 import { ReviewPage } from "./ReviewPage";
 import { ExpenseRow } from "./Row";
+import { isSample } from "./sample";
+import { Band, NeedsOwn, type Needs } from "./Sample";
 import { Receipts, RECEIPTS_MAX } from "./Receipts";
 import { change, timings } from "./reveal";
 import { Seats } from "./Seats";
@@ -106,7 +108,10 @@ export function LedgerPage({ id }: { id: string }) {
   const toast = useToast();
   const { me: user, status, openSignIn } = useAccount();
   const account = status === "in" && user ? user.id : null;
-  const saved = useSaved();
+  // (an example: by itself, and changed like any other. What needs a server says it takes a ledger of one's own)
+  const example = isSample(id) ? id : undefined;
+  const [needs, setNeeds] = useState<Needs | null>(null);
+  const saved = useSaved(id);
   const at = saved.held.findIndex((h) => h.server.id === id);
   const ledger: Ledger | undefined = saved.ledgers[at];
   const held: Held | undefined = saved.held[at];
@@ -224,7 +229,7 @@ export function LedgerPage({ id }: { id: string }) {
     if (startedIt) startedHere(id);
   }, [id, startedIt]);
   const sendBack = useSendBack(ledger, lang);
-  const imports = useImports(ledger, me, { mine: !!held?.owner, made: !!held?.made });
+  const imports = useImports(example ? undefined : ledger, me, { mine: !!held?.owner, made: !!held?.made });
   const [picture, setPicture] = useState(false);
   /** 两清时刻's picture is open (squared ledgers only) */
   const [moment, setMoment] = useState(false);
@@ -474,6 +479,7 @@ export function LedgerPage({ id }: { id: string }) {
           setFresh((n) => n + 1);
         }}
         lang={lang}
+        photos={!example}
         onAgain={(e) => openEntry(null, e.id)}
         onClose={() =>
           turn("down", () => {
@@ -502,8 +508,8 @@ export function LedgerPage({ id }: { id: string }) {
 
   // locked by its owner: everything on the page can be read, and nothing on it changes the ledger
   const locked = ledger.locked !== undefined;
-  const invite = () => setInviting("send");
-  const line = syncLine({ made: held.made, waiting: held.waiting, locked, mine: !!held.owner }, sync, lang);
+  const invite = () => (example ? setNeeds("invite") : setInviting("send"));
+  const line = example ? null : syncLine({ made: held.made, waiting: held.waiting, locked, mine: !!held.owner }, sync, lang);
   // a row opens its expense; one kept with its receipt's lines opens on who had what, which is what everyone else is there for
   const openRow = (id: string) => {
     const e = ledger.entries.find((x) => x.id === id);
@@ -522,6 +528,7 @@ export function LedgerPage({ id }: { id: string }) {
   return (
     <div className={pageClass} ref={page}>
       <Bar lang={lang} onBack={toList} title={ledger.name} right={<Button tone="icon" icon={Ellipsis} label={say(lang, "more")} onClick={() => setMenu(true)} />} />
+      {example && <Band id={example} lang={lang} />}
       <ViewTabs
         lang={lang}
         view={view}
@@ -574,7 +581,7 @@ export function LedgerPage({ id }: { id: string }) {
         </section>
       ) : (
         <section className={`split-panel${cameFrom.current ? ` is-from-${cameFrom.current}${flew.current ? " is-flying" : ""}` : ""}`} id="split-settle" role="tabpanel" aria-labelledby="split-settle-tab">
-          <SettleView ledger={ledger} me={me} lang={lang} plan={plan} graphPage={graphPage.current} made={saved.pictures?.[id]} ledgerKey={held.key} onServer={held.made && !held.next} signedIn={!!account} owner={!!held.owner} onMails={() => setMails(true)} ownMail={own && (own.left || (own.wanted && plan.steps.some((s) => !s.paid && s.from === me))) ? <OwnMailRow own={own} lang={lang} onOpen={() => setOwning("change")} /> : null} onReview={() => setReviewing(true)} />
+          <SettleView example={!!example} ledger={ledger} me={me} lang={lang} plan={plan} graphPage={graphPage.current} made={saved.pictures?.[id]} ledgerKey={held.key} onServer={held.made && !held.next} signedIn={!!account} owner={!!held.owner} onMails={() => setMails(true)} ownMail={own && (own.left || (own.wanted && plan.steps.some((s) => !s.paid && s.from === me))) ? <OwnMailRow own={own} lang={lang} onOpen={() => setOwning("change")} /> : null} onReview={() => setReviewing(true)} />
         </section>
       )}
       {/* with nothing recorded there is no plan to send: both views lead to the first expense (and a locked ledger takes none: the page has no button then) */}
@@ -583,7 +590,7 @@ export function LedgerPage({ id }: { id: string }) {
           <div className="split-dock">
             <div className="split-dock-row">
               {/* ways to record: photos of receipts, one or several, an expense each (signed in: they go to the server); a sentence; the keypad. And what an earlier ledger has left */}
-              <button type="button" className="split-dock-way split-receipts-button" onClick={() => (status === "in" ? receiptPicker.current?.click() : openSignIn())}>
+              <button type="button" className="split-dock-way split-receipts-button" onClick={() => (example ? setNeeds("photo") : status === "in" ? receiptPicker.current?.click() : openSignIn())}>
                 <Camera aria-hidden="true" />
                 <span>{say(lang, "wayReceipt")}</span>
               </button>
@@ -609,7 +616,7 @@ export function LedgerPage({ id }: { id: string }) {
         <div className="split-dock">
           <div className="split-dock-row">
             {/* 查看链接: the group can look at the ledger too, and change nothing (ViewLink.tsx) */}
-            <button type="button" className="split-day-button split-view-button" onClick={() => setViewLink(true)}>
+            <button type="button" className="split-day-button split-view-button" onClick={() => (example ? setNeeds("link") : setViewLink(true))}>
               <Link2 aria-hidden="true" />
               <span className="split-view-label">{say(lang, "viewLink")}</span>
             </button>
@@ -727,7 +734,9 @@ export function LedgerPage({ id }: { id: string }) {
           toast(countedSaid(who, both, me, lang), { action: { label: say(lang, "undo"), onClick: () => both.back.forEach((c) => record(id, c)) } });
         }}
       />
+      {example && <NeedsOwn what={needs} onClose={() => setNeeds(null)} lang={lang} />}
       <LedgerMenu
+        example={!!example}
         open={menu}
         onClose={() => setMenu(false)}
         ledger={ledger}

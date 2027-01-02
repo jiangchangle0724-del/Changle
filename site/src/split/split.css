@@ -465,12 +465,13 @@
     overflow: hidden;
   }
 }
-/* (as big as the words and the buttons under it leave room for, so those are always in sight: a phone's
-   browser keeps up to a fifth of the screen for its bars. The first line is for a browser without svh.) */
+/* (as big as the words and the buttons under it leave room for, so those are always in sight, and the head of 先练练手
+   under them, to say that there is more: a phone's browser keeps up to a fifth of the screen for its bars. The first line
+   is for a browser without svh.) */
 .split-show {
   position: relative;
   width: min(100%, calc(var(--space-12) * 5));
-  width: min(100%, calc(var(--space-12) * 6.5), calc((100svh - var(--space-12) * 8.8) / 1.08));
+  width: min(100%, calc(var(--space-12) * 6.5), calc((100svh - var(--space-12) * 10.6) / 1.08));
   aspect-ratio: 1 / 1.08;
 }
 .split-show-one {
@@ -537,6 +538,265 @@
   display: grid;
   gap: var(--space-2);
 }
+/* 先练练手 (Sample.tsx): under the button, the lesson and the three examples */
+.split-practice {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-8);
+}
+.split-practice > h2 {
+  margin: 0;
+  font: 800 var(--text-lg) / var(--leading-tight) var(--font-display);
+}
+.split-practice > .split-note {
+  justify-content: start;
+  margin: var(--space-2) 0 0;
+  text-align: start;
+}
+.split-lesson-card {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--tap-crowded);
+  padding: var(--space-3) var(--space-4) var(--space-3) var(--space-3);
+  border: 0;
+  border-radius: var(--r-panel);
+  color: var(--color-text);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-flat);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: background var(--dur-exit) var(--ease-out);
+}
+.split-lesson-card:active {
+  background: var(--color-raised);
+}
+.split-lesson-card > span:not(.split-lesson-hand) {
+  display: grid;
+  gap: var(--space-1);
+  flex: 1;
+  min-width: 0;
+}
+.split-lesson-card strong {
+  font-weight: 700;
+  line-height: var(--leading-tight);
+}
+.split-lesson-card strong + span {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-tight);
+}
+.split-lesson-card > svg {
+  flex: none;
+  width: var(--text-lg);
+  height: var(--text-lg);
+  color: var(--color-text-2);
+}
+.split-lesson-hand {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--tap-crowded);
+  height: var(--tap-crowded);
+  border-radius: var(--r-pill);
+  color: var(--color-on-accent);
+  background: var(--type-tool);
+}
+.split-lesson-hand > svg {
+  width: var(--text-xl);
+  height: var(--text-xl);
+}
+/* 跟着手指学一遍 (Lesson.tsx): the light is a hole in the dark (its shadow is the dark), the finger taps in it, and the card
+   says why. Only the card takes a tap: everything else goes to the page under it */
+.split-coach {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  overflow: hidden;
+  pointer-events: none;
+  view-transition-name: split-coach;
+  transition: opacity var(--dur-exit) var(--ease-out);
+}
+.split-coach.is-away {
+  opacity: 0;
+  visibility: hidden;
+}
+.split-coach-light {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: var(--r-panel);
+  box-shadow:
+    inset 0 0 0 2px var(--type-tool),
+    0 0 0 200vmax var(--color-scrim);
+  transition:
+    transform var(--dur-enter) var(--ease-out),
+    width var(--dur-enter) var(--ease-out),
+    height var(--dur-enter) var(--ease-out);
+}
+.split-coach-hand {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transition: transform var(--dur-enter) var(--ease-out);
+}
+.split-coach-hand.is-off,
+.split-coach.is-done .split-coach-hand {
+  display: none;
+}
+/* (the tip of its finger is where it taps) */
+.split-coach-hand > svg {
+  position: absolute;
+  top: calc(var(--space-1) * -1);
+  left: calc(var(--space-4) * -1);
+  width: var(--space-12);
+  height: var(--space-12);
+  overflow: visible;
+  fill: var(--color-text);
+  stroke: var(--color-on-accent);
+  stroke-width: 1.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 var(--space-1) var(--space-2) var(--color-scrim));
+  animation: split-coach-tap calc(var(--dur-emphasis) * 4) var(--ease-out) infinite;
+}
+.split-coach-hand > i {
+  position: absolute;
+  top: calc(var(--space-6) * -1);
+  left: calc(var(--space-6) * -1);
+  width: var(--space-12);
+  height: var(--space-12);
+  border: 3px solid var(--color-text);
+  border-radius: var(--r-pill);
+  opacity: 0;
+  animation: split-coach-ring calc(var(--dur-emphasis) * 4) var(--ease-out) infinite;
+}
+/* (往左滑: it comes down and draws the row along) */
+.split-coach-hand.is-sliding > i {
+  animation: none;
+}
+.split-coach-hand.is-sliding > svg {
+  animation: split-coach-slide calc(var(--dur-emphasis) * 5) var(--ease-out) infinite;
+}
+@keyframes split-coach-slide {
+  0% {
+    opacity: 0;
+    transform: translate(var(--space-12), var(--space-3));
+  }
+  20%,
+  30% {
+    opacity: 1;
+    transform: translateX(var(--space-12));
+  }
+  75% {
+    opacity: 1;
+    transform: translateX(calc(var(--space-12) * -2));
+  }
+  90%,
+  100% {
+    opacity: 0;
+    transform: translateX(calc(var(--space-12) * -2));
+  }
+}
+@keyframes split-coach-tap {
+  0%,
+  100% {
+    transform: translate(var(--space-4), var(--space-6));
+  }
+  30%,
+  55% {
+    transform: none;
+  }
+  40% {
+    transform: scale(0.88);
+  }
+}
+@keyframes split-coach-ring {
+  0%,
+  36% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  42% {
+    opacity: 1;
+  }
+  80%,
+  100% {
+    opacity: 0;
+    transform: scale(1.5);
+  }
+}
+.split-coach-card {
+  position: absolute;
+  top: 0;
+  inset-inline: var(--gutter);
+  display: grid;
+  gap: var(--space-3);
+  max-width: calc(var(--space-12) * 8);
+  margin-inline: auto;
+  padding: var(--space-4);
+  border-radius: var(--r-panel);
+  color: var(--color-text);
+  background: var(--color-raised);
+  box-shadow: var(--shadow-float);
+  pointer-events: auto;
+}
+.split-coach-card > h2 {
+  margin: 0;
+  font: 800 var(--text-xl) / var(--leading-tight) var(--font-display);
+}
+.split-coach-card > p {
+  margin: 0;
+  font-weight: 600;
+  line-height: var(--leading);
+  text-wrap: pretty;
+}
+.split-coach-count {
+  display: flex;
+  gap: var(--space-1);
+}
+.split-coach-count > i {
+  flex: 1;
+  height: 3px;
+  border-radius: var(--r-pill);
+  background: var(--color-line);
+}
+.split-coach-count > .is-past {
+  background: var(--color-text-2);
+}
+.split-coach-count > .is-now {
+  background: var(--type-tool);
+}
+.split-coach-ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.split-coach-ways > .ui-button {
+  padding-inline: var(--space-3);
+}
+.split-coach-ways > .ui-button-primary {
+  margin-inline-start: auto;
+  padding-inline: var(--space-4);
+}
+.split-coach-ends {
+  display: grid;
+  gap: var(--space-2);
+}
+@media (prefers-reduced-motion: reduce) {
+  .split-coach-light,
+  .split-coach-hand,
+  .split-coach-hand > svg,
+  .split-coach-hand > i {
+    animation: none;
+    transition: none;
+  }
+  .split-coach-hand > i {
+    opacity: 1;
+  }
+}
 .split-first-actions .ui-button-quiet {
   background: transparent;
 }
@@ -574,6 +834,10 @@
 .split-keep {
   margin-block: var(--space-6) 0;
 }
+/* (重新来过, once there is something to start over, stands by the button) */
+.split-sample-band > span {
+  flex: 1;
+}
 :is(.split-sample-band, .split-keep) .ui-button {
   flex-shrink: 0;
   max-width: 55%;
@@ -586,7 +850,10 @@
     padding-block: var(--space-2) var(--space-4);
   }
   .split-show {
-    width: min(76%, calc((100svh - var(--space-12) * 8.2) / 1.08));
+    width: min(76%, calc((100svh - var(--space-12) * 9.4) / 1.08));
+  }
+  .split-first-actions + .split-practice {
+    margin-top: var(--space-4);
   }
 }
 /* (English says it in three lines at the larger size, and two at this one) */
@@ -597,7 +864,7 @@
 }
 @media (max-height: 600px) {
   .split-show {
-    width: min(58%, calc((100svh - var(--space-12) * 7.9) / 1.08));
+    width: min(58%, calc((100svh - var(--space-12) * 8.4) / 1.08));
   }
   .split-first h2 {
     font-size: var(--text-xl);

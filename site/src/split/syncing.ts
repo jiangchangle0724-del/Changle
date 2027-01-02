@@ -23,8 +23,9 @@ import type { Logged } from "./history";
 import { deleteLedger, fileNet, itemsNet, mineNet, net, phoneNet, readNet, recordNet } from "./net";
 import { shrink, troubleOf, type PhotoTrouble } from "./photos";
 import { isRecord, isText, type Items, type Mine, type Reading } from "./shape";
+import { isSample } from "./sample";
 import { begin, blank, dropHeld, everyHeld, heldOf, keepHeld, meOf, newId, newKey, setMe, write } from "./store";
-import { heard as caughtUp, hold, holds, join, notOwner, opened, shown, type Held } from "./sync";
+import { act, heard as caughtUp, hold, holds, join, notOwner, opened, shown, type Held } from "./sync";
 import { syncer, type Syncer, type SyncState } from "./syncer";
 
 type Running = { syncer: Syncer; state: SyncState; watchers: number };
@@ -34,11 +35,11 @@ const listeners = new Set<() => void>();
 const IDLE: SyncState = { sending: false, live: false, away: false, trouble: null };
 const same = (a: SyncState, b: SyncState) => a.sending === b.sending && a.live === b.live && a.away === b.away && a.trouble === b.trouble;
 
-/** The syncer for a ledger this phone holds, started the first time it is wanted. */
+/** The syncer for a ledger this phone holds, started the first time it is wanted. None for an example: nothing of one is ever sent. */
 function run(id: string): Running | null {
   const there = running.get(id);
   if (there) return there;
-  if (!heldOf(id)) return null;
+  if (isSample(id) || !heldOf(id)) return null;
   const r: Running = {
     watchers: 0,
     state: IDLE,
@@ -278,11 +279,23 @@ export function rekeyLedger(id: string) {
  * was recorded here (and goes to the server when it can), or it was already so.
  */
 export function record(id: string, change: Change): boolean {
+  if (isSample(id)) return tryOut(id, change);
   begins(id);
   // (who did it goes with it, for the ledger's record: the person this phone said it is, if it said)
   if (run(id)?.syncer.do(change, meOf(id))) return true;
   const h = heldOf(id);
   return !!h && holds(shown(h), change);
+}
+
+/** The same to an example: it is done here, where it stays. */
+function tryOut(id: string, change: Change): boolean {
+  let done = false;
+  write(id, (h) => {
+    const next = act(h, change, newId(), Date.now(), meOf(id));
+    done = !!next || holds(shown(h), change);
+    return next ?? h;
+  });
+  return done;
 }
 
 /** The screen has told the user about these changes that didn't stick. */
@@ -423,6 +436,8 @@ const RECORD_MOST = 50_000;
 export async function recordOf(id: string): Promise<Logged[] | null> {
   const h = heldOf(id);
   if (!h) return null;
+  // (an example: all that was done to it is here)
+  if (isSample(id)) return h.waiting.map((sent, i) => ({ seq: i + 1, at: sent.at, sent }));
   if (!h.made) return [];
   const all: Logged[] = [];
   let after = 0;
@@ -457,6 +472,7 @@ export async function eraseLedger(id: string): Promise<boolean> {
 /** Which person in a ledger this phone's owner is. Signed in, the account keeps it too; nobody signed in, this phone's spare does. */
 export function iAm(id: string, member: string) {
   setMe(id, member);
+  if (isSample(id)) return;
   const h = heldOf(id);
   if (account && h?.acct === account) void mineNet.put(id, h.key, h.owner, member);
   else void toSpare(id);

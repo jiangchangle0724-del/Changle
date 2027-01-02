@@ -177,6 +177,7 @@ jobs:
       - run: npx tsx tests/split-cover.test.ts
       - run: npx tsx tests/split-looking.test.ts
       - run: npx tsx tests/split-worked.test.ts
+      - run: npx tsx tests/split-example.test.ts
       - run: npx tsx tests/split-everyone.test.ts
       - run: npx tsx tests/split-movein.test.ts
       - run: npx tsx tests/split-owing.test.ts

@@ -8,37 +8,34 @@
  * Nobody needs an account, to start one or to join one (Steve, 2026-12-22). Signed in to
  * changle.ca, the account keeps the ledgers, and every phone signed in to it has them.
  */
-import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useAccount } from "../account/AccountContext";
 import { back, go, mark } from "../router";
 import { useStore } from "../store";
-import { Button } from "../ui/Button";
 import "../ui/base.css";
 import { Skeleton } from "../ui/Skeleton";
 import { ToastProvider } from "../ui/Toast";
 import { viewKeyFrom } from "./invite";
-import { settlement } from "./core";
 import { FromTable } from "./FromTable";
 import { heldCounts } from "./held";
-import { GUIDE } from "./manualAt";
-import { SAMPLE, SAMPLE_ME, sampleLedger } from "./sample";
-import { ExpenseList, ExpenseSearch, Hero, LedgerPage, useSearching, ViewTabs } from "./LedgerPage";
+import { GUIDE, LEARN } from "./manualAt";
+import { LedgerPage } from "./LedgerPage";
 import { Ledgers } from "./Ledgers";
-import { LookSheet } from "./Look";
+import { LessonGuide } from "./Lesson";
+import { startLesson } from "./lesson";
 import { bookOf } from "./mailbook";
+import { count } from "./newcomers";
 import { Bar } from "./parts";
-import { Seats } from "./Seats";
-import { SettleView } from "./SettleView";
+import { isSample } from "./sample";
+import { SamplePage } from "./Sample";
 import "./split.css";
-import { useStartLedger } from "./Start";
 import { heldOf } from "./store";
 import { setAccount, startSyncing, syncMine } from "./syncing";
 import { tableHere, tableTaken } from "./table";
 import { tellTables } from "./tables";
 import { Viewing } from "./ViewLink";
 import { arrive, turn } from "./turns";
-import { toolLight, useWorldLight } from "./World";
-import { worldOf } from "./worldname";
+import { toolLight } from "./World";
 import { say } from "./words";
 
 export function SplitApp({ id, onBack }: { id?: string; onBack: () => void }) {
@@ -89,10 +86,20 @@ export function SplitApp({ id, onBack }: { id?: string; onBack: () => void }) {
     <ToastProvider>
       {/* (a ledger's page starts afresh for each ledger: which view it was on belongs to that ledger) */}
       <div className="split ui-category-tool">
-        {id === GUIDE ? <GuidePage /> : id === SAMPLE ? <SamplePage /> : id ? <OneLedger key={id} id={id} /> : table ? <FromTable table={table} /> : <Ledgers onBack={onBack} />}
+        {id === GUIDE ? <GuidePage /> : id === LEARN ? <Learn /> : id && isSample(id) ? <SamplePage key={id} id={id} /> : id ? <OneLedger key={id} id={id} /> : table ? <FromTable table={table} /> : <Ledgers onBack={onBack} />}
       </div>
+      <LessonGuide id={id} />
     </ToastProvider>
   );
+}
+
+/** changle.ca/split/learn: the lesson, at once. */
+function Learn() {
+  useLayoutEffect(() => {
+    count("open", "split-lesson");
+    startLesson(true);
+  }, []);
+  return null;
 }
 
 /** 怎么用: its words and its pictures' list come only when somebody asks for it. (With no signal the site's own guard waits for it: components/ScreenGuard.tsx) */
@@ -111,51 +118,6 @@ function GuidePage() {
     <Suspense fallback={coming}>
       <Manual onBack={onBack} />
     </Suspense>
-  );
-}
-
-/** Like a view link, but built locally. Never join, watch, poll or hold this ledger. */
-function SamplePage() {
-  const { lang } = useStore();
-  const { start, sheet } = useStartLedger(lang);
-  const [now] = useState(Date.now);
-  const ledger = useMemo(() => sampleLedger(lang, now), [lang, now]);
-  const plan = useMemo(() => settlement(ledger), [ledger]);
-  const [tab, setTab] = useState<"list" | "settle">("list");
-  const [query, setQuery] = useState("");
-  const { searching, setSearching, searchField, openSearch } = useSearching();
-  /** an expense open to read */
-  const [reading, setReading] = useState<string | null>(null);
-  const graphPage = useRef({});
-  const fromSite = useRef(!!mark()?.inSite && !mark()?.sheet);
-  const toList = () => turn("back", () => (fromSite.current ? back() : go({ kind: "split" }, true)), true);
-
-  const world = worldOf(ledger);
-  const page = useWorldLight(world);
-
-  return (
-    <div className={`split-page split-viewing is-world-${world}`} ref={page}>
-      <Bar lang={lang} title={ledger.name} onBack={toList} />
-      <div className="split-sample-band">
-        <span>{say(lang, "sampleBand")}</span>
-        <Button size="sm" onClick={start}>{say(lang, "sampleStart")}</Button>
-      </div>
-      <ViewTabs lang={lang} view={tab} onChange={setTab} />
-      {tab === "list" ? (
-        <section className="split-panel" id="split-list" role="tabpanel" aria-labelledby="split-list-tab">
-          <Hero ledger={ledger} me={SAMPLE_ME} lang={lang} rollFrom={null} />
-          <Seats ledger={ledger} me={SAMPLE_ME} lang={lang} />
-          {(searching || query) && <ExpenseSearch field={searchField} value={query} onChange={setQuery} onDone={() => setSearching(false)} lang={lang} />}
-          <ExpenseList ledger={ledger} me={SAMPLE_ME} lang={lang} query={query} onOpen={setReading} onSearch={searching || query ? undefined : openSearch} />
-        </section>
-      ) : (
-        <section className="split-panel" id="split-settle" role="tabpanel" aria-labelledby="split-settle-tab">
-          <SettleView ledger={ledger} me={SAMPLE_ME} lang={lang} plan={plan} graphPage={graphPage.current} viewing />
-        </section>
-      )}
-      <LookSheet ledger={ledger} id={reading} me={SAMPLE_ME} lang={lang} onClose={() => setReading(null)} />
-      {sheet}
-    </div>
   );
 }
 

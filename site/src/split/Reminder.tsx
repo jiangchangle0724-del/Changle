@@ -46,11 +46,54 @@ type RemindProps = {
   onSent: () => void;
   /** written down by the page as the payment is marked: the email in the field, also one only offered so far */
   keepMail?: RefObject<(() => void) | null>;
+  /** in an example: what it would say, to look at. (小美 there is nobody, and may be somebody's name in this phone's own book) */
+  example?: boolean;
 };
 
 export function Remind(props: RemindProps) {
   const debtor = props.ledger.members.find((m) => m.id === props.line.from);
-  return debtor ? <Reminding {...props} debtor={debtor} /> : null;
+  return !debtor ? null : props.example ? <Reminder {...props} debtor={debtor} /> : <Reminding {...props} debtor={debtor} />;
+}
+
+/** What a reminder says, word for word. */
+const textOf = ({ ledger, line, me, lang, now, link, debtor }: RemindProps & { debtor: Member }) =>
+  reminderText(
+    {
+      who: debtor.name,
+      ledger: ledger.name,
+      amount: money(dueNow(ledger, line, now), ledger.currency, lang),
+      with: withThem(ledger, [line], lang),
+      late: lateAsk(ledger, line, now, lang),
+      pay: ledger.members.find((m) => m.id === me)?.pay,
+      link,
+    },
+    lang,
+  );
+
+/** The message as it is sent; only its long link is shown on one line, cut short. */
+const Message = ({ text }: { text: string }) => (
+  <p className="split-remind-text">
+    {text.split("\n").map((line, i) => (
+      <span key={i} className={/https?:\/\//.test(line) ? "is-link" : undefined}>
+        {line}
+      </span>
+    ))}
+  </p>
+);
+
+function Reminder(props: RemindProps & { debtor: Member }) {
+  const { lang, debtor } = props;
+  const [copied, setCopied] = useState<"done" | "failed" | null>(null);
+  const text = textOf(props);
+  return (
+    <section className="split-remind" aria-label={say(lang, "remindTitle", { who: debtor.name })}>
+      <Message text={text} />
+      <Button tone="quiet" block icon={copied === "done" ? Check : Copy} onClick={async () => setCopied((await copyText(text)) ? "done" : "failed")}>
+        {say(lang, copied === "done" ? "copied" : copied === "failed" ? "copyFailed" : "remindCopy")}
+      </Button>
+      <p className="split-note">{say(lang, "sampleRemind")}</p>
+    </section>
+  );
 }
 
 /**
@@ -60,7 +103,8 @@ export function Remind(props: RemindProps) {
  * when it didn't go, the phone's own Mail is offered instead. Without, the email is kept on this phone, and
  * goes from its own Mail.
  */
-function Reminding({ ledger, line, me, lang, now, link, mailKey, onSent, keepMail, debtor }: RemindProps & { debtor: Member }) {
+function Reminding(props: RemindProps & { debtor: Member }) {
+  const { ledger, lang, mailKey, onSent, keepMail, debtor } = props;
   const name = debtor.name;
   const mailTo = useMail(ledger, debtor, !!mailKey);
   useEffect(() => {
@@ -82,8 +126,7 @@ function Reminding({ ledger, line, me, lang, now, link, mailKey, onSent, keepMai
   // the site's email to the address in the field: on its way, gone, or what the server said no with ("" for no answer),
   // and from when it can go, with no mails left. (another address typed since: what came of the last one is said no more)
   const [sending, setSending] = useState<{ to: string; is: "busy" | "gone" } | { to: string; no: string; when: string } | null>(null);
-  const pay = ledger.members.find((m) => m.id === me)?.pay;
-  const text = reminderText({ who: name, ledger: ledger.name, amount: money(dueNow(ledger, line, now), ledger.currency, lang), with: withThem(ledger, [line], lang), late: lateAsk(ledger, line, now, lang), pay, link }, lang);
+  const text = textOf(props);
   const sent = () => {
     markReminded(ledger.id, debtor.id, Date.now());
     onSent();
@@ -122,14 +165,7 @@ function Reminding({ ledger, line, me, lang, now, link, mailKey, onSent, keepMai
   const copyWord = say(lang, copied === "done" ? "copied" : copied === "failed" ? "copyFailed" : "remindCopy");
   return (
     <section className="split-remind" aria-label={say(lang, "remindTitle", { who: name })}>
-      {/* (word for word what is sent; only its long link is shown on one line, cut short) */}
-      <p className="split-remind-text">
-        {text.split("\n").map((line, i) => (
-          <span key={i} className={/https?:\/\//.test(line) ? "is-link" : undefined}>
-            {line}
-          </span>
-        ))}
-      </p>
+      <Message text={text} />
       <div className="split-pair">
         {canShare && (
           <Button tone="quiet" block icon={Send} onClick={share}>

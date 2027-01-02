@@ -60,6 +60,17 @@ export function useStartLedger(lang: Lang) {
   };
 }
 
+/** The same where it is seldom asked for (an example, the lesson's end): its sheets are on the page only from then on. */
+export function useStartLater(lang: Lang) {
+  const [asked, setAsked] = useState(0);
+  return { start: () => setAsked((n) => n + 1), sheet: asked ? <StartNow key={asked} lang={lang} /> : null };
+}
+function StartNow({ lang }: { lang: Lang }) {
+  const { start, sheet } = useStartLedger(lang);
+  useEffect(start, []);
+  return sheet;
+}
+
 /** One of the others in a ledger being started: a name typed, or a friend on changle.ca picked (by their name there). */
 type Other = { name: string; friend?: Person };
 
