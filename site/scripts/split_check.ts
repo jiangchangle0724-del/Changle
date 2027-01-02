@@ -4599,6 +4599,24 @@ async function viewing() {
   ok(true, "and everyone's statement opens on it too");
   await pb.keyboard.press("Escape");
   await closed(pb);
+  // the picture takes a tap as well, and says so: their own face, and the amount on their line (点了自己的名字后)
+  const jia = kept.server.members.find((m) => m.name === "阿甲")!.id;
+  const touched = async (where: string) => {
+    const at = pb.locator(where).first();
+    await at.evaluate((e) => e.scrollIntoView({ block: "center" }));
+    await pb.waitForTimeout(150);
+    const r = (await at.boundingBox())!;
+    await pb.touchscreen.tap(r.x + r.width / 2, r.y + r.height / 2);
+    await pb.getByRole("dialog").locator(".split-worked").waitFor({ timeout: 5000 });
+    const said = flatten(await pb.getByRole("dialog").innerText());
+    await pb.keyboard.press("Escape");
+    await closed(pb);
+    return said;
+  };
+  const hint = flatten(await pb.locator(".split-graph-hint").innerText());
+  const face = await touched(`.split-graph-node[data-member="${jia}"] .split-graph-grip`);
+  const amount = await touched(".split-graph-label > rect");
+  ok(hint === t("graphHint") && face.startsWith("你 ") && face.includes(t("personShare")) && face.includes("$30.00") && amount.startsWith("你 给 ") && amount.includes("$30.00"), `「${hint}」: their face has their own sums (${face.slice(0, 60)}…), the amount its transfer (${amount.slice(0, 40)}…)`);
   await pb.getByRole("tab", { name: t("expenses") }).click();
   const refused = await pb.evaluate(
     ([id, key]) => fetch(`/split/api/ledgers/${id}/changes`, { method: "POST", headers: { "x-split-key": key, "content-type": "application/json" }, body: JSON.stringify({ changes: [] }) }).then((r) => r.status),
@@ -6296,6 +6314,16 @@ async function graphing() {
   await pa.screenshot({ path: join(out, "graph-zh-390x664.png") });
   const found = (await new AxeBuilder({ page: pa }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.flatMap((v) => v.nodes.map((n) => `${v.id} ${JSON.stringify(n.target)}`));
   ok(!found.length, `the settle page with its picture: nothing found by axe${found.length ? `\n     ${found.join("\n     ")}` : ""}`);
+  // a face in it, tapped: that one's own sums. Nothing is marked by it
+  const jia = (await keptBy(pa)).held[0].server.members.find((m) => m.name === "阿甲")!.id;
+  const grip = graph.locator(`.split-graph-node[data-member="${jia}"] .split-graph-grip`);
+  const box = (await grip.boundingBox())!;
+  await pa.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+  await pa.getByRole("dialog").locator(".split-statement").waitFor({ timeout: 5000 });
+  ok(box.width >= 44 && box.height >= 44 && (await pa.getByRole("dialog").locator("h2").innerText()).trim() === "阿甲" && (await pa.getByRole("dialog").count()) === 1, `阿甲's face, tapped (${Math.round(box.width)}x${Math.round(box.height)}): what they paid, their share, and how it adds up`);
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+  ok((await graph.locator(".is-paid").count()) === 0, "and nothing is marked by that");
   // one marked: its curve goes faint
   await pa.locator(".split-rows").first().locator("button.split-row").first().click();
   await marking(pa).click();
