@@ -33,6 +33,12 @@ const SETTLE_MS = 10_000;
  */
 const COARSER = [1, 0.85, 0.7, 0.6];
 /**
+ * Her films as video gone wrong here: till when they aren't tried (performance.now()), how many times it has been, in which song. By another song later on they
+ * are: an iPad's decoder breaks while another app is in front, and her newest clothes and her walk are only on video. One that can't isn't asked for ever more.
+ */
+const wrong: { till: number; times: number; song: string | null } = { till: 0, times: 0, song: null };
+const AGAIN_MS = [3, 10, 30].map((min) => min * 60_000);
+/**
  * And back again, one step at a time, after this many good looks in a row (twice as many after each time it didn't last): a busy half minute, a slow line
  * or a song starting, had her on every fourth picture for the rest of the night (Jan 1, Steve: "模特有时候会很卡，进入slow mode").
  */
@@ -99,12 +105,12 @@ export function DancerFilm({ clock, look, outfit, first, light = false, act, onN
     let ease = 0;
     const stepFor = (r: Reel) => (r instanceof Tape ? 1 : 1 + ease);
     /** her films as video, where the browser can read one picture at a time; not, once that's gone wrong here */
-    let video = true;
+    let video = performance.now() >= wrong.till;
     /** whether it can (null: not known for a moment yet) */
     let reads: boolean | null = null;
     void tapes().then((can) => {
       reads = can;
-      if (!over) walksNow.current?.(can);
+      if (!over) walksNow.current?.(can && video);
     });
     const canvas = document.createElement("canvas");
     const stop = (why?: Is) => {
@@ -126,7 +132,7 @@ export function DancerFilm({ clock, look, outfit, first, light = false, act, onN
     const load = (f: FilmId) => {
       let p = loading.get(f.id);
       if (!p) {
-        const pictures = () => fetchFilm(filmFile(f.id));
+        const pictures = () => (f.video ? Promise.reject(new Error(`${f.id}: only a video`)) : fetchFilm(filmFile(f.id)));
         p = tapes()
           .then((can) => (can && video ? fetchFilm(tapeFile(f.id)).catch(pictures) : pictures()))
           .then((file) => {
@@ -237,9 +243,11 @@ export function DancerFilm({ clock, look, outfit, first, light = false, act, onN
       readAt = -1e9;
       for (const r of reels.values()) r.step = stepFor(r);
     };
-    /** no more video here (its decoder keeps breaking, or can't keep up): her films as WebP pictures from now on. She stands in the picture she's in till the first is there. */
+    /** no more video here (its decoder keeps breaking, or can't keep up): her films as WebP pictures for a good while. She stands in the picture she's in till the first is there. */
     const noVideo = () => {
       video = false;
+      wrong.till = performance.now() + ((import.meta.env.DEV && (window as unknown as { __djAgain?: number }).__djAgain) || AGAIN_MS[Math.min(wrong.times++, AGAIN_MS.length - 1)]);
+      wrong.song = actNow.current?.().song ?? null;
       walksNow.current?.(false);
       for (const [id, r] of reels)
         if (r instanceof Tape) {
@@ -266,6 +274,12 @@ export function DancerFilm({ clock, look, outfit, first, light = false, act, onN
         measure();
       }
       if (reads === null) return;
+      // (before it's settled which film is wanted: one that's only a video can't be had without. And any of them: the first may break before it's ever on)
+      if ([...reels.values()].some((r) => r.broken)) noVideo();
+      else if (!video && reads && t >= wrong.till && (actNow.current?.().song ?? null) !== wrong.song) {
+        video = true;
+        walksNow.current?.(true);
+      }
       const b = clock.beat();
       const on = Number.isFinite(b) && b >= 0;
       const bpm = clock.bpm() || 120;
@@ -314,7 +328,6 @@ export function DancerFilm({ clock, look, outfit, first, light = false, act, onN
       }
       const want = walking?.film ?? pick ?? (on ? now?.film : idleFilm());
       if (!want && !cur) return stop("failed");
-      if (cur?.reel.broken || next?.reel.broken) noVideo();
       /** when the film that's wanted began */
       const from = walking ? walking.from : now ? b - now.beat / filmRate(now.film, bpm).rate : pick ? b - (b % ((pick.beats ?? DANCE_BEATS) / filmRate(pick, bpm).rate)) : 0;
       if (want) {

@@ -151,6 +151,15 @@ const STAND: Readonly<Record<string, number>> = {
   "idol club": 0.1,
   "idolb club": 0.1,
   "idolc chain": 0.13,
+  "melt slip": 0.12,
+  "melt ballet": 0.12,
+  "strut slip": 0.06,
+  "strut ballet": 0.06,
+  "strut halter": 0.06,
+  "strut party": 0.06,
+  "strut mesh": 0.06,
+  "strut chain": 0.06,
+  "strut fringe": 0.06,
 };
 export const standOf = (f: Pick<FilmId, "dance" | "wears">): number => STAND[`${f.dance} ${f.wears}`] ?? 0;
 /** The dances and outfits that have such a place (the test looks that each is one of hers). */
